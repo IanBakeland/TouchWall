@@ -175,7 +175,7 @@ export function createOps({ lidar, imageRect, stats }) {
 		];
 		const x = r.left + r.width / 2 - size * 12;
 		items.forEach(([label, value, colour], i) => {
-			const y = r.top + r.height * 0.3 + i * size * 2;
+			const y = r.top + r.height * 0.2 + i * size * 1.8;
 			text(label, x, y, size, COLOURS.muted);
 			text(value, x + size * 8, y, size, colour);
 		});
