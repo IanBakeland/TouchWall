@@ -52,6 +52,7 @@ particle canvas). `main.js` passes it to `touch.setLidar()` while the stage is `
 | `src/wall/` | Particle wall. `main.js` holds the application flow and keys. |
 | `src/shared/` | Config (also imported by Node), library CSV, phone API address |
 | `worker/`, `wrangler.toml` | Cloudflare Worker for phones online (existing deployment) |
+| `.github/workflows/` | `test.yml` (tests + build on every push), `pages.yml` (mouse-input demo on GitHub Pages from `main`) |
 | `test/` | `node:test` and Python tests |
 
 ## 4. Commands

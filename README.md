@@ -5,6 +5,10 @@ A wall you can touch. **400 000 particles** form drifting clouds of building-mat
 hands, and the material under each hand gathers into a sharp product shape, then dissolves
 again when they let go. Visitors can also pick a category on their **phone** via a QR code.
 
+**Online demo:** https://ianbakeland.com/TouchWall/ (WebGPU browser needed). A web page cannot
+reach a LiDAR, so the demo uses the mouse or a finger on the screen instead; the real
+installation runs locally (§5).
+
 This project combines two earlier prototypes into one installation:
 
 | Source | What came from it |
@@ -140,7 +144,8 @@ The `LIDAR` environment variable picks the source:
 | `http://192.168.1.20:8010` | a bridge already running on another computer (proxy only) |
 | `off` | no bridge, e.g. with `?input=mouse` |
 
-URL options: `?input=mouse` (no LiDAR, mouse is the input, for development), `?debug`
+URL options: `?input=mouse` (no LiDAR, mouse is the input, for development; the default in a
+build with `VITE_INPUT=mouse`, like the online demo), `?input=lidar` (force LiDAR mode), `?debug`
 (start with the debug view), plus the particle wall's own `?fit=wall`, `?points=`, `?t=`,
 `?room=`.
 
@@ -218,7 +223,13 @@ gone, the wall keeps running without zones, and the other way round.
   Worker, so phones on mobile data work too. Each wall gets a random room code (kept in the
   browser) inside the QR code.
 
-**Nothing was redeployed** for TouchWall. `wrangler.toml` is kept so `npx wrangler deploy`
+**Online demo (GitHub Pages):** `.github/workflows/pages.yml` builds the wall with
+`VITE_INPUT=mouse` and the same Worker address on every push to `main` and publishes it at
+https://ianbakeland.com/TouchWall/ (GitHub serves project pages under the account's custom
+domain). There the wall is online itself, so the QR code opens the demo's own `phone.html`,
+which talks to the same Worker.
+
+**Nothing was redeployed on Cloudflare** for TouchWall. `wrangler.toml` is kept so `npx wrangler deploy`
 would update the same Worker, but only do that if `worker/`, `server/hub.js`,
 `server/zoneSessions.js` or the photo CSV files change. Then it serves ThreeToTouchDesigner
 too. There are no secrets in this repository; the two addresses in `.env.example` are
