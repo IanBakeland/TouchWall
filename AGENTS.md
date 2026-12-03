@@ -141,7 +141,8 @@ If you could not do the browser or hardware check, say so.
 - Run `npm test` and `npm run build` before committing.
 - No AI co-author or attribution lines.
 - Never amend, rebase or force-push pushed commits. Never commit `node_modules/`, `dist/`,
-  `.env`, `bridge/calibration.json`, `.claude/settings.local.json`.
+  `.env.local`, `bridge/calibration.json`, `.claude/settings.local.json`. The committed `.env`
+  holds only public addresses (phones online by default); secrets never go there.
 
 ## 9. Pitfalls
 

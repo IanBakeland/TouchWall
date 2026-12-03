@@ -115,8 +115,7 @@ cd TouchWall
 npm install
 ```
 
-Nothing to install for Python. Optional: `cp .env.example .env` to let phones join over the
-internet (§8).
+Nothing to install for Python. Phones join over the internet out of the box (§8).
 
 ---
 
@@ -214,14 +213,16 @@ The phone part is the same code as in ThreeToTouchDesigner (`server/hub.js`, `zo
 `worker/index.js`, `src/phone/`). It runs independently of the LiDAR: if the phone server is
 gone, the wall keeps running without zones, and the other way round.
 
-- **Local (default):** the Vite server also runs the phone server. The QR code holds the
-  computer's Wi-Fi address; phones must be on the same network.
-- **Online:** copy `.env.example` to `.env` and rebuild (`npm start`). The wall then connects
-  to the **existing** Worker `aw-materiaalmuur-phones` (`VITE_PHONE_SERVER`), and the QR code
-  opens the **existing** online phone page (`VITE_PHONE_PAGE`,
-  `https://ianbakeland.com/ThreeToTouchDesigner/phone.html`). That page talks to the same
-  Worker, so phones on mobile data work too. Each wall gets a random room code (kept in the
-  browser) inside the QR code.
+- **Online (default):** the committed `.env` points the wall at the **existing** Worker
+  `aw-materiaalmuur-phones` (`VITE_PHONE_SERVER`), and the QR code opens TouchWall's online
+  phone page (`VITE_PHONE_PAGE`, `https://ianbakeland.com/TouchWall/phone.html`), which talks
+  to the same Worker. Phones on any Wi-Fi or on 4G / 5G can join; the wall computer needs
+  internet for this. Each wall gets a random room code (kept in the browser) inside the QR
+  code, so only people who see the wall can steer it.
+- **Local only (no internet at the venue):** create `.env.local` with empty
+  `VITE_PHONE_SERVER=` and `VITE_PHONE_PAGE=` lines and restart `npm start`. The Vite server
+  then runs the phone server itself and the QR code holds the computer's Wi-Fi address;
+  phones must be on the same network.
 
 **Online demo (GitHub Pages):** `.github/workflows/pages.yml` builds the wall with
 `VITE_INPUT=mouse` and the same Worker address on every push to `main` and publishes it at
@@ -232,8 +233,9 @@ which talks to the same Worker.
 **Nothing was redeployed on Cloudflare** for TouchWall. `wrangler.toml` is kept so `npx wrangler deploy`
 would update the same Worker, but only do that if `worker/`, `server/hub.js`,
 `server/zoneSessions.js` or the photo CSV files change. Then it serves ThreeToTouchDesigner
-too. There are no secrets in this repository; the two addresses in `.env.example` are
-public.
+too. There are no secrets in this repository; the two addresses in `.env` are public
+(they are in the published JavaScript anyway). Anything private goes in `.env.local`, which
+is not committed.
 
 Why `VITE_PHONE_PAGE` was needed: the old online mode assumed the wall itself was on
 GitHub Pages and put `phone.html` next to it. TouchWall runs on the wall computer, so that
