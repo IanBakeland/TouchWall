@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-	calibrate, cluster, createCalibrator, createDetector, homography, project, TARGETS, toRaw, toWall,
+	calibrate, cluster, createCalibrator, createDetector, fromRaw, homography, project, TARGETS, toRaw, toWall,
 } from '../src/lidar/detect.js';
 
 const near = (a, b, eps = 1e-6) => Math.abs(a - b) < eps;
@@ -39,6 +39,8 @@ test('toRaw undoes rotate + mirror, so a calibration in the raw frame survives v
 	const raw = toWall(37, 1500);
 	const turned = toRaw(toWall(37, 1500, 25, true), 25, true);
 	assert.ok(near(raw.x, turned.x) && near(raw.y, turned.y));
+	const back = fromRaw(toRaw({ x: 300, y: 1200 }, 25, true), 25, true);
+	assert.ok(near(back.x, 300) && near(back.y, 1200), 'fromRaw inverts toRaw');
 });
 
 test('the empty wall has no touches; a hand on it is one touch at the right spot', () => {
@@ -66,7 +68,7 @@ test('angles outside 0..360 wrap into the background bins', () => {
 
 test('clustering: two hands far apart are two touches, one stray point is noise', () => {
 	assert.equal(cluster([]).length, 0);
-	const pts = [{ x: 0, y: 0 }, { x: 20, y: 0 }, { x: 900, y: 0 }, { x: 920, y: 5 }, { x: 3000, y: 0 }];
+	const pts = [{ x: 0, y: 0 }, { x: 20, y: 0 }, { x: 900, y: 0 }, { x: 920, y: 5 }, { x: 2000, y: 0 }];
 	assert.equal(cluster(pts).length, 2);
 	// a point that bridges two groups merges them
 	assert.equal(cluster([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 50, y: 0 }]).length, 1);
@@ -129,7 +131,43 @@ test('the calibrator needs one still touch per corner and a release in between',
 	assert.ok(res.error);
 });
 
-test('with a zone, touches get screen coordinates and touches outside it are dropped', () => {
+test('far away, rays fan out: a wider gap still joins, and one point can be a hand', () => {
+	// 4.4 m from the lidar neighbouring rays are ~55 mm apart; one missed ray makes a 110 mm gap
+	const far = [{ x: 3000, y: 3200 }, { x: 3080, y: 3200 }];
+	assert.equal(cluster(far).length, 1, 'joined: the join distance grows with distance');
+	assert.equal(cluster([{ x: 0, y: 1000 }, { x: 90, y: 1000 }]).length, 0, 'near the lidar 90 mm is two strays');
+	assert.equal(cluster([{ x: 3000, y: 3200 }]).length, 1, 'a single point far away counts');
+	assert.equal(cluster([{ x: 0, y: 1500 }]).length, 0, 'a single point nearby does not');
+});
+
+test('a group wider than a hand (someone leaning on the wall) is ignored, not a touch', () => {
+	const det = learnt();
+	const body = angles.map((a, i) => (a >= 2 && a <= 20 ? 1200 : empty[i])); // ~380 mm wide at 1.2 m
+	const out = det.update(angles, body);
+	assert.equal(out.touches.length, 0);
+	assert.equal(out.ignored.length, 1);
+	assert.ok(out.ignored[0].w > 350);
+});
+
+test('the background heals after learning with a hand on the wall', () => {
+	const det = createDetector({ learnRevs: 2, healRevs: 5 });
+	det.update(angles, hand);
+	det.update(angles, hand); // learnt with the hand: that spot looks like wall now
+	assert.equal(det.update(angles, hand).touches.length, 0, 'the hand is invisible at first');
+	for (let i = 0; i < 5; i++) det.update(angles, empty); // the hand is gone: the bins read farther
+	assert.equal(det.update(angles, hand).touches.length, 1, 'after healRevs the spot works again');
+});
+
+test('something that stays put for absorbRevs becomes background', () => {
+	const det = learnt({ absorbRevs: 4 });
+	for (let i = 0; i < 3; i++) assert.equal(det.update(angles, hand).touches.length, 1);
+	det.update(angles, hand);
+	assert.equal(det.update(angles, hand).touches.length, 0, 'absorbed');
+	for (let i = 0; i < 60; i++) det.update(angles, empty); // taken away again: heals back
+	assert.equal(det.update(angles, hand).touches.length, 1);
+});
+
+test('with a zone, touches get screen coordinates and are flagged inside or outside', () => {
 	const det = learnt({ learnRevs: 1 });
 	const rect = (dx) => calibrate([
 		{ x: -400 + dx, y: 900 }, { x: 400 + dx, y: 900 }, { x: 400 + dx, y: 1300 }, { x: -400 + dx, y: 1300 },
@@ -138,7 +176,27 @@ test('with a zone, touches get screen coordinates and touches outside it are dro
 	assert.equal(inZone.length, 1);
 	const s = inZone[0].screen;
 	assert.ok(s.x > 0.5 && s.x < 0.7 && s.y > 0.6 && s.y < 0.8, JSON.stringify(s));
-	assert.equal(det.update(angles, hand, {}, rect(1000)).touches.length, 0);
-	assert.equal(det.update(angles, hand, { rotate: 10, mirror: true }, rect(0)).touches.length, 1,
+	assert.equal(inZone[0].inside, true);
+	const outside = det.update(angles, hand, {}, rect(1000)).touches;
+	assert.equal(outside.length, 1, 'kept, so the verification screen can show it');
+	assert.equal(outside[0].inside, false);
+	assert.equal(det.update(angles, hand, { rotate: 10, mirror: true }, rect(0)).touches[0].inside, true,
 		'the zone ignores view rotate/mirror');
+});
+
+test('a touch just past the edge of the image counts and is snapped onto the border', () => {
+	const det = learnt();
+	const hx = det.update(angles, hand).touches[0].x;
+	// a 1 x 1 m image whose right edge is 20 mm left of the hand (corners sit 10 % inside the image)
+	const right = hx - 20;
+	const zone = calibrate([
+		{ x: right - 900, y: 800 }, { x: right - 100, y: 800 }, { x: right - 100, y: 1600 }, { x: right - 900, y: 1600 },
+	]);
+	const [t] = det.update(angles, hand, {}, zone).touches;
+	assert.ok(t.inside, JSON.stringify(t.screen));
+	assert.equal(t.screen.x, 1);
+	const tooFar = calibrate([
+		{ x: right - 1000, y: 800 }, { x: right - 200, y: 800 }, { x: right - 200, y: 1600 }, { x: right - 1000, y: 1600 },
+	]);
+	assert.equal(det.update(angles, hand, {}, tooFar).touches[0].inside, false, '120 mm past the edge is outside');
 });
