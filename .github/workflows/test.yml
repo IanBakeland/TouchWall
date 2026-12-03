@@ -1,0 +1,24 @@
+# Runs the tests (Node + Python) and a production build on every push and pull request.
+# No deployment: the installation runs locally next to its LiDAR, and the phone page and
+# Cloudflare Worker are already deployed from ThreeToTouchDesigner (see README).
+name: Test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
