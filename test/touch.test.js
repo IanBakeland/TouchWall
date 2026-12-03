@@ -14,7 +14,7 @@ function setup(overrides = {}) {
 	canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 600, height: 250 });
 	canvas.setPointerCapture = () => {};
 	const cfg = {
-		radius: 0.45, attack: 1, release: 2, followLag: 0, useMouse: true,
+		radius: 0.45, attack: 1, release: 2, followLag: 0, useMouse: true, useLidar: true,
 		testTouch: false, testPosX: 0, testPosY: 0, matchDist: 0.8, ...overrides,
 	};
 	const touch = createTouch(canvas, cfg, () => ({ x: 6, y: 2.5 }));
@@ -84,4 +84,23 @@ test('Use Mouse off ignores pointers; Test Touch adds a fixed touch', () => {
 	const slots = live(run(1.1));
 	assert.equal(slots.length, 1);
 	assert.ok(Math.abs(slots[0].x - 0.3) < 1e-9 && Math.abs(slots[0].y + 0.2) < 1e-9);
+});
+
+test('LiDAR touches (0..1 of the image, y down) land at the right spot in wall meters', () => {
+	const { touch, run } = setup({ useMouse: false });
+	touch.setLidar([{ x: 0.75, y: 0.1 }]); // right half, near the top
+	const [slot] = live(run(1.1));
+	assert.ok(Math.abs(slot.x - 1.5) < 1e-9, `x ${slot.x}`); // (0.75 - 0.5) * 6 m
+	assert.ok(Math.abs(slot.y - 1) < 1e-9, `y ${slot.y}`); // (0.5 - 0.1) * 2.5 m
+});
+
+test('an empty LiDAR list releases the touch; Use LiDAR off ignores it', () => {
+	const { touch, run } = setup();
+	touch.setLidar([{ x: 0.5, y: 0.5 }, { x: 0.1, y: 0.9 }]);
+	assert.equal(live(run(1.1)).length, 2, 'two visitors, two slots');
+	touch.setLidar([]);
+	assert.equal(live(run(2.1)).length, 0);
+	const off = setup({ useLidar: false });
+	off.touch.setLidar([{ x: 0.5, y: 0.5 }]);
+	assert.equal(live(off.run(1.1)).length, 0);
 });

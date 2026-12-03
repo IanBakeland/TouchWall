@@ -52,7 +52,8 @@ export function createGui({ field, touch, zones, groups, stats, onSeed, onWallSi
 	hand.add(touch, 'followLag', 0, 2).name('Follow Delay (s)');
 	hand.add(field, 'orbit', 0, 3).name('Orbit Around Hand');
 	hand.add(field, 'freeFraction', 0, 1).name('Free Particles Around Hand');
-	hand.add(touch, 'useMouse').name('Use Mouse / Touch');
+	hand.add(touch, 'useLidar').name('Use LiDAR');
+	hand.add(touch, 'useMouse').name('Use Mouse / Touch (dev)');
 	hand.add(touch, 'testTouch').name('Test Touch (T)').listen();
 	hand.add(touch, 'testPosX', -3, 3).name('Test Pos X (m)');
 	hand.add(touch, 'testPosY', -1.25, 1.25).name('Test Pos Y (m)');

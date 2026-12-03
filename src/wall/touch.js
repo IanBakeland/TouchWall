@@ -1,15 +1,20 @@
-// Touch input: mouse or fingers on the canvas -> smoothed touch slots for the shader.
+// Touch input: LiDAR touches (and, for development, mouse or fingers on the canvas)
+// -> smoothed touch slots for the shader.
 // Port of /project1/touch_input (panel_mouse + script_touches_callbacks).
 //
 // Every slot is {x, y, s, r}: position on the wall in meters (0,0 = centre), strength
 // 0..1 (fades in on touch, fades out on release) and radius in meters. s = 0 is unused.
-// Pointer events give real multi-touch on touch screens; later the lidar can feed
-// rawTouches() the same way.
+//
+// The LiDAR arrives through setLidar() as normalised image coordinates (0..1, y down,
+// see src/lidar/lidar.js). They become wall meters here, so they go through exactly the
+// same slot matching, Follow Delay smoothing and attack / release fades as the mouse did
+// in TouchDesigner: the particles cannot tell the two inputs apart.
 
 import { MAX_TOUCHES } from '../shared/config.js';
 
 export function createTouch(canvas, cfg, wallSize) {
 	const pointers = new Map(); // pointerId -> {x, y} in wall meters
+	let lidar = [];             // latest LiDAR touches, {x, y} in 0..1 of the image
 	const slots = Array.from({ length: MAX_TOUCHES }, () => ({ x: 0, y: 0, s: 0, r: cfg.radius }));
 
 	function toWall(e) {
@@ -44,7 +49,12 @@ export function createTouch(canvas, cfg, wallSize) {
 		const touches = [];
 		if (cfg.useMouse) touches.push(...pointers.values());
 		if (cfg.testTouch) touches.push({ x: cfg.testPosX, y: cfg.testPosY });
-		// Lidar touches will be appended here later.
+		if (cfg.useLidar && lidar.length) {
+			// The image is the canvas, so 0..1 across / down is the whole visible wall
+			// (centre 0, y up): the same mapping a pointer gets in toWall().
+			const { x: W, y: H } = wallSize();
+			for (const t of lidar) touches.push({ x: (t.x - 0.5) * W, y: (0.5 - t.y) * H });
+		}
 		return touches;
 	}
 
@@ -87,5 +97,11 @@ export function createTouch(canvas, cfg, wallSize) {
 		return slots;
 	}
 
-	return { update };
+	return {
+		update,
+		// list = [{ x, y }] in 0..1 of the image. Replaced every revolution; [] releases all.
+		setLidar(list) {
+			lidar = list;
+		},
+	};
 }

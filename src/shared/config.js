@@ -54,7 +54,9 @@ export const touch = {
 	attack: 1.2,           // Attack         seconds to fade a touch in
 	release: 2.5,          // Release        seconds to fade a touch out
 	followLag: 0.25,       // Followlag      seconds the formation trails the hand
-	useMouse: true,        // Usemouse       mouse / finger on the canvas
+	useLidar: true,        // (web only)     touches from the LiDAR (src/lidar/)
+	useMouse: false,       // Usemouse       mouse / finger on the canvas: development only, the
+	                       //                LiDAR is the input of the installation (?input=mouse)
 	testTouch: false,      // Testtouch      a fixed touch for testing
 	testPosX: 0.3,         // Testposx       (m)
 	testPosY: -0.2,        // Testposy       (m)
