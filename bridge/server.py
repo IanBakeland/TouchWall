@@ -10,7 +10,7 @@ Routes:
   GET /lidar/scan          Server-Sent Events, one message per revolution (~10 Hz):
                            {"a": [deg, ...], "d": [mm, ...], "port": ..., "fw": ...}
                            or {"error": "..."} while the lidar is missing; it retries every 2 s
-  GET /lidar/calibration   the saved wall calibration (JSON), 404 if there is none
+  GET /lidar/calibration   the saved wall calibration (JSON), {} if there is none
   PUT /lidar/calibration   save it to bridge/calibration.json
 
 The bridge only reads the sensor. Background learning, touch detection and calibration
@@ -134,21 +134,25 @@ def _cast(s, c, wall, discs):
     return r
 
 
+def fake_scan(rays, t):
+    """Distances of one fake revolution at t seconds (also used by test/pipeline.test.js)."""
+    discs = fake_scene(t)
+    tick = int(t * 10)
+    d = [round(_cast(s, c, wall, discs) + hash((i, tick)) % 9 - 4)       # deterministic +/-4 mm jitter
+         for i, (_, s, c, wall) in enumerate(rays)]
+    # One stray reflection per revolution at a random angle: real sensors do this, and
+    # the page must not turn it into a touch.
+    stray = hash(('stray', tick)) % RAYS
+    d[stray] = round(d[stray] * 0.7)
+    return d
+
+
 def read_fake():
     rays = _room_rays()
     angles = [round(a, 2) for a, _, _, _ in rays]
     t0 = time.monotonic()
     while True:
-        t = time.monotonic() - t0
-        discs = fake_scene(t)
-        tick = int(t * 10)
-        d = [round(_cast(s, c, wall, discs) + hash((i, tick)) % 9 - 4)   # deterministic +/-4 mm jitter
-             for i, (_, s, c, wall) in enumerate(rays)]
-        # One stray reflection per revolution at a random angle: real sensors do this, and
-        # the page must not turn it into a touch.
-        stray = hash(('stray', tick)) % RAYS
-        d[stray] = round(d[stray] * 0.7)
-        publish({'a': angles, 'd': d, 'port': 'fake', 'fw': '-'})
+        publish({'a': angles, 'd': fake_scan(rays, time.monotonic() - t0), 'port': 'fake', 'fw': '-'})
         time.sleep(0.1)
 
 
@@ -189,7 +193,7 @@ class Handler(BaseHTTPRequestHandler):
                 with open(CALIBRATION, 'rb') as f:
                     return self._send(200, f.read())
             except FileNotFoundError:
-                return self._send(404, b'{"error":"no calibration saved"}')
+                return self._send(200, b'{}')                       # nothing saved yet: not an error
         if path != '/lidar/scan':
             return self._send(404, b'{"error":"not found"}')
         self.send_response(200)
