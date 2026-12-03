@@ -1,0 +1,67 @@
+/* Operator layer: above the wall, the join panel and the zone tags, below lil-gui and the
+   start-up message. It never takes pointer events, so mouse development still works. */
+
+#ops {
+	position: fixed;
+	inset: 0;
+	width: 100vw;
+	height: 100vh;
+	z-index: 10;
+	pointer-events: none;
+	opacity: 1;
+	transition: opacity 1.2s ease-out; /* the setup screen dissolves into the particles */
+}
+
+#ops.hidden {
+	opacity: 0;
+}
+
+#message {
+	z-index: 20;
+}
+
+/* bottom right: the join panel (QR code) owns the bottom left */
+#ops-panel {
+	position: fixed;
+	right: 12px;
+	bottom: 12px;
+	z-index: 11;
+	margin: 0;
+	padding: 10px 12px;
+	max-width: calc(100vw - 24px);
+	background: rgb(0 0 0 / 0.78);
+	border-right: 3px solid var(--accent);
+	color: #fff;
+	font: 12px/1.45 ui-monospace, Menlo, monospace;
+	white-space: pre-wrap;
+	pointer-events: none;
+}
+
+/* Live mode only: a discreet dot when the LiDAR has been offline for a while, so an
+   operator walking by notices. Visitors see a small blue point, nothing technical. */
+#ops-dot {
+	position: fixed;
+	right: 14px;
+	bottom: 14px;
+	z-index: 11;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--accent);
+	animation: ops-pulse 2s ease-in-out infinite;
+}
+
+@keyframes ops-pulse {
+	50% {
+		opacity: 0.3;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#ops {
+		transition: none;
+	}
+	#ops-dot {
+		animation: none;
+	}
+}
