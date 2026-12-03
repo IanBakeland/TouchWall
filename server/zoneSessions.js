@@ -1,0 +1,102 @@
+// Which phone owns which zone on the wall. Port of the session part of
+// /project1/filter_zones/zones (Select, Product, Clear, Ping and the slot assignment in
+// Update). Pure logic, no network: phoneServer.js calls it, test/zoneSessions.test.js
+// checks it.
+//
+// Rules (same as TouchDesigner):
+// - Every phone (session id `sid`) that picks a subcategory gets one of MAX_ZONES slots.
+// - A phone that stays quiet longer than `timeout` seconds loses its slot.
+// - A freed slot is only given away again after `fade` seconds, the time the wall needs
+//   to fade the old zone out (TouchDesigner waits until its strength is below 0.05).
+// - When all slots are busy, a phone waits (slot = null) and gets the next free one.
+
+// photoGroups[p] = group id of photo p; groupCount = number of subcategories.
+// now() returns seconds; tests pass a fake clock.
+export function createZoneSessions({ maxZones, timeout, fade, groupCount, photoGroups, now }) {
+	const sessions = new Map(); // sid -> { group, product, last, slot }
+	const slots = Array.from({ length: maxZones }, () => ({ sid: null, freeAt: 0 }));
+
+	function touch(sid) {
+		let s = sessions.get(sid);
+		if (!s) {
+			s = { group: null, product: -1, last: now(), slot: null };
+			sessions.set(sid, s);
+		}
+		s.last = now();
+		return s;
+	}
+
+	// Expire quiet phones, free their slots, hand free slots to waiting phones.
+	function tick() {
+		const t = now();
+		for (const [sid, s] of sessions) {
+			if (t - s.last > timeout) sessions.delete(sid);
+		}
+		for (const sl of slots) {
+			if (sl.sid !== null && !sessions.has(sl.sid)) {
+				sl.sid = null;
+				sl.freeAt = t + fade;
+			}
+		}
+		// Map keeps insertion order, so the phone that waited longest goes first.
+		for (const [sid, s] of sessions) {
+			if (s.slot !== null && slots[s.slot].sid === sid) continue;
+			s.slot = null;
+			const free = slots.findIndex((sl) => sl.sid === null && t >= sl.freeAt);
+			if (free < 0) break;
+			slots[free].sid = sid;
+			s.slot = free;
+		}
+	}
+
+	function info(sid) {
+		tick();
+		const s = sessions.get(sid);
+		if (!s) return { slot: null, group: null, product: -1 };
+		return { slot: s.slot, group: s.group, product: s.product };
+	}
+
+	return {
+		// A phone picks subcategory `group` (0 .. groupCount - 1), or -1 to clear.
+		select(sid, group) {
+			if (!Number.isInteger(group) || group < 0 || group >= groupCount) return this.clear(sid);
+			const s = touch(sid);
+			s.group = group;
+			s.product = -1;
+			return info(sid);
+		},
+
+		// A phone picks one product (photo id): it is formed sharply in its zone.
+		// The subcategory follows from the photo. Invalid ids change nothing.
+		product(sid, photo) {
+			if (!Number.isInteger(photo) || photo < 0 || photo >= photoGroups.length) return info(sid);
+			const s = touch(sid);
+			s.group = photoGroups[photo];
+			s.product = photo;
+			return info(sid);
+		},
+
+		clear(sid) {
+			sessions.delete(sid);
+			tick();
+			return { slot: null, group: null, product: -1 };
+		},
+
+		// Keep this phone's zone alive (the phone page pings every 15 s).
+		ping(sid) {
+			if (sessions.has(sid)) touch(sid);
+			return info(sid);
+		},
+
+		tick,
+
+		// What every slot should show now: { sid, group, product } or null. Sent to the wall.
+		snapshot() {
+			tick();
+			return slots.map((sl) => {
+				const s = sl.sid !== null ? sessions.get(sl.sid) : null;
+				return s ? { sid: sl.sid, group: s.group, product: s.product } : null;
+			});
+		},
+	};
+}

@@ -1,0 +1,20 @@
+# Cloudflare Worker for the phone zones when the wall is online (GitHub Pages).
+# Deploy: npx wrangler login (once), then npx wrangler deploy. See README §7.
+name = "aw-materiaalmuur-phones"
+main = "worker/index.js"
+compatibility_date = "2025-09-01"
+
+[[durable_objects.bindings]]
+name = "ZONES"
+class_name = "Zones"
+
+# The free plan only offers SQLite-backed Durable Objects (the storage is not used).
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Zones"]
+
+# photos.csv / groups.csv are bundled as text, so the Worker knows the same ids as the wall.
+[[rules]]
+type = "Text"
+globs = ["**/*.csv"]
+fallthrough = true

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<meta name="theme-color" content="#000000" />
+		<title>The Material Network · Architect@Work</title>
+	</head>
+	<body>
+		<header class="top">
+			<div class="mark">ARCHITECT<br />@WORK</div>
+			<div class="zone" id="zone" hidden>
+				<span class="zone-label">Your zone</span>
+				<span class="zone-number" id="zone-number"></span>
+			</div>
+		</header>
+
+		<section id="cats" aria-labelledby="cats-title">
+			<h1 id="cats-title">The material<br />network</h1>
+			<p class="lead">Choose a category. Its innovations gather in your own zone on the wall.</p>
+			<div class="grid" id="grid"></div>
+		</section>
+
+		<section id="prods" aria-labelledby="cat-name" hidden>
+			<button class="back" id="back" type="button">‹ All categories</button>
+			<h2 id="cat-name"></h2>
+			<p class="lead">Tap an innovation to form it on the wall.</p>
+			<div class="list" id="list"></div>
+		</section>
+
+		<footer class="bar">
+			<p class="status" id="status" role="status" aria-live="polite">Loading…</p>
+			<button class="clear" id="clear" type="button" hidden>Clear my selection</button>
+		</footer>
+
+		<script type="module" src="/src/phone/main.js"></script>
+	</body>
+</html>

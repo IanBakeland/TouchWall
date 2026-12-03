@@ -1,0 +1,281 @@
+/* Phone filter page. A@W house style of the TouchDesigner page (black, white, bold
+   uppercase Helvetica), with one Belgium blue accent. See DESIGN.md "Phone page". */
+
+:root {
+	--accent: #0072b6; /* Belgium blue (Pantone 300): highlighted text, bars, borders */
+	--muted: #8c8c8c;
+	--line: #2a2a2a;
+	--pad: 16px;
+}
+
+* {
+	box-sizing: border-box;
+	margin: 0;
+	padding: 0;
+	-webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+	background: #000;
+	color: #fff;
+	font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+body {
+	min-height: 100dvh;
+	padding: calc(20px + env(safe-area-inset-top)) var(--pad) calc(120px + env(safe-area-inset-bottom));
+}
+
+button {
+	font: inherit;
+	color: inherit;
+	cursor: pointer;
+	border-radius: 0;
+}
+
+button:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 3px;
+}
+
+[hidden] {
+	display: none !important;
+}
+
+/* ---------- header ---------- */
+
+.top {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-start;
+}
+
+.mark {
+	font-weight: 700;
+	font-size: 15px;
+	line-height: 1;
+}
+
+/* the zone number is the link between this phone and its tag on the wall */
+.zone {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	animation: pop 0.4s ease-out;
+}
+
+.zone-label {
+	font-size: 11px;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--muted);
+}
+
+.zone-number {
+	font-size: 40px;
+	font-weight: 700;
+	line-height: 1;
+	color: var(--accent);
+	font-variant-numeric: tabular-nums;
+}
+
+h1 {
+	font-weight: 700;
+	font-size: 34px;
+	line-height: 1.02;
+	letter-spacing: -0.02em;
+	margin: 28px 0 10px;
+	text-transform: uppercase;
+}
+
+h2 {
+	font-weight: 700;
+	font-size: 26px;
+	line-height: 1.08;
+	letter-spacing: -0.01em;
+	text-transform: uppercase;
+	margin: 14px 0 6px;
+}
+
+.lead {
+	font-weight: 300;
+	font-size: 15px;
+	line-height: 1.45;
+	color: #cfcfcf;
+	margin-bottom: 22px;
+}
+
+/* ---------- category grid ---------- */
+
+.grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 10px;
+}
+
+/* A card with the category's first photo, darkened so the white text stays readable. */
+.chip {
+	position: relative;
+	aspect-ratio: 8 / 5;
+	border: 1.5px solid #fff;
+	background: #111 center / cover no-repeat;
+	text-align: left;
+	padding: 10px;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	overflow: hidden;
+	isolation: isolate;
+	transition: border-color 0.2s, transform 0.15s;
+}
+
+.chip::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	background: linear-gradient(to top, rgb(0 0 0 / 0.92) 25%, rgb(0 0 0 / 0.7));
+	transition: background 0.2s;
+}
+
+.chip:active {
+	transform: scale(0.97);
+}
+
+.chip .n {
+	font-size: 11px;
+	letter-spacing: 0.1em;
+	color: #bbb;
+}
+
+.chip .t {
+	font-size: 14px;
+	font-weight: 700;
+	line-height: 1.15;
+	text-transform: uppercase;
+}
+
+.chip[aria-pressed='true'] {
+	border-color: var(--accent);
+}
+
+.chip[aria-pressed='true']::before {
+	background: linear-gradient(to top, rgb(0 114 182 / 0.95) 25%, rgb(0 114 182 / 0.55));
+}
+
+/* ---------- product list ---------- */
+
+.back {
+	background: none;
+	border: 0;
+	padding: 6px 0;
+	font-size: 13px;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--muted);
+	margin-top: 18px;
+}
+
+.list {
+	border-top: 1px solid var(--line);
+}
+
+.prod {
+	width: 100%;
+	display: grid;
+	grid-template-columns: 84px 1fr;
+	gap: 14px;
+	align-items: center;
+	text-align: left;
+	background: #000;
+	border: 0;
+	border-bottom: 1px solid var(--line);
+	padding: 12px 0;
+}
+
+.prod img {
+	width: 84px;
+	height: 56px;
+	object-fit: cover;
+	display: block;
+	background: #111;
+	transition: outline-color 0.2s;
+	outline: 2px solid transparent;
+	outline-offset: 2px;
+}
+
+.prod .t {
+	font-size: 14px;
+	font-weight: 700;
+	line-height: 1.2;
+	text-transform: uppercase;
+}
+
+.prod .e {
+	font-size: 12px;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--muted);
+	margin-top: 4px;
+}
+
+.prod[aria-pressed='true'] img {
+	outline-color: var(--accent);
+}
+
+.prod[aria-pressed='true'] .t {
+	color: var(--accent);
+}
+
+/* ---------- status bar (always visible at the bottom) ---------- */
+
+.bar {
+	position: fixed;
+	inset: auto 0 0 0;
+	padding: 14px var(--pad) calc(14px + env(safe-area-inset-bottom));
+	background: linear-gradient(to top, #000 70%, rgb(0 0 0 / 0));
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.status {
+	font-size: 12px;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: var(--muted);
+	line-height: 1.4;
+}
+
+.status b {
+	color: var(--accent);
+	font-weight: 700;
+	font-size: 14px;
+	letter-spacing: 0.04em;
+}
+
+.clear {
+	flex: none;
+	padding: 12px 14px;
+	background: #000;
+	border: 1.5px solid #555;
+	font-size: 12px;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+}
+
+@keyframes pop {
+	from {
+		opacity: 0;
+		transform: translateY(-6px);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	* {
+		animation: none !important;
+		transition: none !important;
+	}
+}
