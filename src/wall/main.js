@@ -31,7 +31,7 @@ import { createTouch } from './touch.js';
 import { createWallCamera } from './camera.js';
 import { createGui } from './gui.js';
 import { connectPhones } from './phoneLink.js';
-import { ONLINE, wallRoom } from '../shared/phoneApi.js';
+import { ONLINE, PHONE_PAGE, wallRoom } from '../shared/phoneApi.js';
 import { createOverlay } from './overlay.js';
 import { createLidar } from '../lidar/lidar.js';
 import { createOps } from '../ops/ops.js';
@@ -169,7 +169,7 @@ async function init() {
 		onInfo: ({ phoneUrls }) => phoneUrls[0] && overlay.setJoin(phoneUrls[0], true),
 		onStatus: overlay.setOnline,
 	});
-	if (ONLINE) overlay.setJoin(new URL(`phone.html?room=${room}`, location.href).href, false);
+	if (ONLINE) overlay.setJoin(new URL(`${PHONE_PAGE}?room=${room}`, location.href).href, false);
 
 	// render_wall -> glsl_grade
 	const grade = wgslFn(gradeCode);
