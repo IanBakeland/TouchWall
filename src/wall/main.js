@@ -70,7 +70,10 @@ async function init() {
 
 	const params = new URLSearchParams(location.search);
 	// ?input=mouse: development without a LiDAR: no setup screens, the mouse is the input.
-	const mouseOnly = params.get('input') === 'mouse';
+	// The online demo (GitHub Pages, built with VITE_INPUT=mouse) has no LiDAR either, so it
+	// starts that way too; ?input=lidar overrides it.
+	const defaultInput = import.meta.env.VITE_INPUT === 'mouse' ? 'mouse' : 'lidar';
+	const mouseOnly = (params.get('input') || defaultInput) === 'mouse';
 	if (mouseOnly) {
 		touchConfig.useMouse = true;
 		touchConfig.useLidar = false;
