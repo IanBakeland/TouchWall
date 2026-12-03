@@ -1,0 +1,159 @@
+# AGENTS.md — TouchWall
+
+Instructions for AI coding agents (Claude Code reads this through `CLAUDE.md`) and for
+anyone changing the code. Read [README.md](README.md) and [DESIGN.md](DESIGN.md) first.
+
+## 1. What this is
+
+The A@W Materiaalmuur particle wall (Three.js WebGPU, 400 000 particles, a port of a
+TouchDesigner project) with a **Slamtec RPLIDAR C1** as its input: visitors touch a real
+7 × 3 m wall. Phones can also steer zones through a QR code. It runs unattended at public
+events, so reliability beats features.
+
+Built from two reference projects that must **not** be changed from here:
+`~/Desktop/ThreeToTouchDesigner` (particle wall, phones, Worker) and
+`~/Desktop/TouchLidarTest` (lidar driver, detection, calibration).
+
+## 2. Architecture
+
+```
+RPLIDAR C1 ─USB─► bridge/lidar.py ─► bridge/server.py ─SSE /lidar/scan─► (Vite proxy) ─►
+  src/lidar/lidar.js      connection, reconnect, stall watchdog, saved calibration
+    src/lidar/pipeline.js   detect.js → tracker.js → calibrator → [{ id, x, y }] in 0..1
+  src/wall/main.js        flow: setup → calibrate → verify → live; passes touches on
+    src/wall/touch.js       setLidar(): 0..1 → wall metres → slots {x, y, s, r} (TD logic)
+      src/wall/particles.js → shaders/particles.wgsl (touchA / touchB uniforms)
+  src/ops/ops.js          operator screens on a 2D canvas, reads lidar state only
+Phones → phone page → server/hub.js (local Vite plugin, or worker/index.js online) → zones.js
+```
+
+**The interface between the two systems is one list**: `lidar.touches`, confirmed touches on
+the calibrated image as `{ id, x, y }`, x and y in 0..1 (left→right, top→bottom of the
+particle canvas). `main.js` passes it to `touch.setLidar()` while the stage is `live`, and
+`[]` otherwise. Keep it that way:
+
+- `src/lidar/` never imports Three.js or anything from `src/wall/`.
+- `src/wall/` never sees lidar millimetres, angles or calibration.
+- `src/ops/` only reads `lidar` state and draws; it changes nothing.
+
+## 3. Folder structure
+
+| Path | Responsibility |
+|---|---|
+| `bridge/lidar.py` | RPLIDAR C1 serial protocol (termios). Unchanged from TouchLidarTest. |
+| `bridge/server.py` | `GET /lidar/scan` (SSE), `GET/PUT /lidar/calibration` (`bridge/calibration.json`), `--fake` wall (`fake_scene`, `fake_scan`) |
+| `server/lidarBridge.js` | Vite plugin: starts/restarts the bridge, proxies `/lidar` (`LIDAR` env var) |
+| `server/phoneServer.js`, `hub.js`, `zoneSessions.js` | Local phone server (shared with the Worker) |
+| `src/lidar/detect.js` | Pure: geometry, background learning + healing, clustering, homography, calibrate, calibrator. Tuning in `DEFAULTS`. |
+| `src/lidar/tracker.js` | Pure: confirmation, dropout hold, ids. Tuning in `TRACKER_DEFAULTS`. |
+| `src/lidar/pipeline.js` | Pure: one revolution in, touches out |
+| `src/lidar/lidar.js` | Browser: EventSource, reconnect, watchdog, settings load/save |
+| `src/ops/` | Operator screens and debug panel |
+| `src/wall/` | Particle wall. `main.js` holds the application flow and keys. |
+| `src/shared/` | Config (also imported by Node), library CSV, phone API address |
+| `worker/`, `wrangler.toml` | Cloudflare Worker for phones online (existing deployment) |
+| `test/` | `node:test` and Python tests |
+
+## 4. Commands
+
+```bash
+npm install
+npm start              # installation: build + preview on :4173, real lidar
+npm run dev            # dev on :5173, real lidar
+npm run dev:fake       # dev with the simulated wall (no hardware)
+LIDAR=off npm run dev  # no bridge; open /?input=mouse
+npm test               # node --test test/*.test.js + python3 test/test_lidar.py + test_bridge.py
+npm run build
+python3 bridge/lidar.py            # hardware check
+python3 bridge/server.py --fake    # bridge alone on :8010
+```
+
+"Done" means `npm test` and `npm run build` pass, the page runs with 0 console errors, and
+with `npm run dev:fake` the flow reaches live (the fake hand calibrates itself on its corner
+holds at 16–24 s of its loop) and the debug view (**D**) shows rings under the fake hands.
+If you could not do the browser or hardware check, say so.
+
+## 5. Hard rules
+
+1. **The particle shaders and simulation do not change for input work.** LiDAR touches enter
+   through `touch.setLidar()` and the existing slot logic. Shader rules from
+   ThreeToTouchDesigner still apply: WGSL is a line-by-line TD port, keep names, constants and
+   hash salts; the main function stays first in each `.wgsl`; `MAX_TOUCHES` (8) and
+   `MAX_ZONES` (6) must match the shader; keep the raw colour pipeline (no sRGB, no tone
+   mapping). See DESIGN.md §8.
+2. **The bridge only reads the sensor** (and stores the calibration file). Detection,
+   tracking and calibration maths stay in `src/lidar/`, where they are testable.
+3. **`detect.js`, `tracker.js`, `pipeline.js` stay pure**: no DOM, no `window`, no network,
+   so the tests run in Node.
+4. **Calibration lives in the raw lidar frame** (before rotate/mirror). Never store corners
+   in rotated wall coordinates. `calibrate()` is also the validator for anything loaded:
+   pass it the full `DEFAULTS` (`{ ...DEFAULTS, ...opts }`), because `minCornerGap` undefined
+   silently disables the shape check.
+5. **No touch may stay pressed.** Every loss path (bridge error, EventSource error, stall
+   watchdog, leaving the live stage) must give the wall an empty list.
+6. **Must work without hardware**: `--fake` stays functional and keeps its scripted phases
+   (empty wall first, corner holds, multi-touch, lean, swipe). `test/pipeline.test.js`
+   depends on their timing.
+7. **Unattended restart**: with a saved calibration, setup → live needs no key press.
+8. **Visitors see no technical information.** Operator UI lives in `src/ops/` and is hidden in
+   live mode, except the discreet offline dot.
+9. **Everything a phone sends is untrusted** (validated in `hub.js`, `worker/index.js`,
+   `zoneSessions.js`). The bridge accepts only a JSON object ≤ 4 kB on `PUT /lidar/calibration`
+   and listens on 127.0.0.1.
+10. **Do not deploy the Worker or change Cloudflare** without explicit permission. It is
+    shared with ThreeToTouchDesigner. No secrets in the repo.
+11. **Ask before adding a dependency.** Python stays stdlib-only.
+
+## 6. Changing calibration or detection logic
+
+- Tuning values live in `DEFAULTS` (`detect.js`) and `TRACKER_DEFAULTS` (`tracker.js`), each
+  with a comment saying what it is in millimetres or revolutions and why. No magic numbers
+  elsewhere.
+- Every change gets an assertion in `test/detect.test.js` or `test/tracker.test.js`, and
+  `test/pipeline.test.js` must still pass. Its diagnostics (tracking share, worst error in mm)
+  are the numbers to compare before and after.
+- Real-world cases the code must keep handling: ray spacing grows with distance (58 mm at
+  4.6 m), single stray reflections, a hand hidden for a revolution, a body leaning on the
+  wall, a reload while someone touches the wall (background healing), an object left
+  against the wall (absorbing), touches on the image edge.
+- Homography maths: `homography()` solves 8 unknowns with Gauss-Jordan; `project()` returns
+  null past the horizon (`w <= 0`). Do not replace it with a library.
+
+## 7. Coding conventions
+
+- Tabs, single quotes, semicolons, lines under ~110 characters (as in ThreeToTouchDesigner).
+  Python: 4 spaces, snake_case.
+- Modules export a factory `createX()` returning a small object; no classes, no globals;
+  `main.js` wires everything.
+- Comments explain **why**, in plain English. Section headers in `src/lidar` and `src/ops`
+  use `// ─── Name ───`.
+- Units: millimetres and degrees in `src/lidar` and `bridge/`; metres in `src/wall`; 0..1
+  between them.
+- Per-frame code creates no GPU objects; the ops canvas is not drawn in live mode unless
+  debug is on.
+- Deliberate shortcuts are marked `ponytail:` with their limit and upgrade path.
+
+## 8. Git
+
+- Small commits, one logical change each, conventional messages (`feat(lidar):`, `fix(ops):`,
+  `docs:` …) with a body that says why.
+- Run `npm test` and `npm run build` before committing.
+- No AI co-author or attribution lines.
+- Never amend, rebase or force-push pushed commits. Never commit `node_modules/`, `dist/`,
+  `.env`, `bridge/calibration.json`, `.claude/settings.local.json`.
+
+## 9. Pitfalls
+
+| Symptom | Cause |
+|---|---|
+| Calibration never captures a corner | The calibrator got raw detections instead of tracked ones, or two hands / a stray are on the wall. |
+| Infinite recursion on stage change | `setStage()` must set `stage` before calling lidar methods: they call `onFrame()` → `advance()` synchronously. |
+| EventSource stops reconnecting | An HTTP error (proxy 502) closes it for good; `lidar.js` reconnects when `readyState === CLOSED`. Keep that. |
+| Orphan `bridge/server.py` holding port 8010 | It exits when its parent dies (`exit_with_parent`); if one is left from elsewhere, stop it. |
+| Page reloads during an event | `npm run dev` watches files. Use `npm start`. |
+| Touches offset after changing `?fit=` | Normalised touches are relative to the **canvas**; the calibration targets are drawn on the canvas too. Recalibrate if the image area changed. |
+| Particles do not react but the debug view shows touches | Touch panel: **Use LiDAR** is off, or the stage is not `live`. |
+| WGSL / colour / phone pitfalls | See the table in ThreeToTouchDesigner's AGENTS.md §10; all still apply. |
+
+Debug handles on `window.wall`: `stage`, `lidar` (`status`, `frame`, `touches`, `corners`),
+`stats`, `renderer`, `particles`, `zones`, `renderPipeline`, `time`.
