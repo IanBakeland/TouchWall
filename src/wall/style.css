@@ -1,0 +1,191 @@
+/* The wall page: a black stage with the canvas and a light HTML overlay.
+   Overlay style = A@W house style of the phone page (DESIGN.md "Wall overlay"). */
+
+:root {
+	--accent: #0072b6; /* Belgium blue (Pantone 300): highlighted text, bars, borders */
+	--muted: #8c8c8c;
+	/* overlay text grows with the screen: readable on a laptop and on a 6 m LED wall */
+	--ui: clamp(11px, 0.85vw, 22px);
+}
+
+html,
+body {
+	margin: 0;
+	height: 100%;
+	background: #000;
+	overflow: hidden;
+}
+
+body {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+	color: #fff;
+}
+
+#wall {
+	display: block;
+	touch-action: none; /* finger drags are touches, not page scrolls */
+	cursor: crosshair;
+}
+
+#message {
+	position: fixed;
+	inset: auto 0 2rem 0;
+	text-align: center;
+	color: #bbb;
+	font-size: 0.9rem;
+	pointer-events: none;
+}
+
+[hidden] {
+	display: none !important;
+}
+
+/* ---------- join panel ---------- */
+
+#join {
+	position: fixed;
+	left: calc(var(--ui) * 2);
+	bottom: calc(var(--ui) * 2);
+	padding: calc(var(--ui) * 1.2) calc(var(--ui) * 1.4);
+	background: rgb(0 0 0 / 0.72);
+	border-left: 3px solid var(--accent);
+	backdrop-filter: blur(6px);
+	pointer-events: none; /* touches go through to the wall */
+	font-size: var(--ui);
+	line-height: 1.35;
+	animation: rise 0.8s ease-out;
+}
+
+.join-mark {
+	font-weight: 700;
+	font-size: 0.9em;
+	line-height: 1;
+	margin-bottom: 1em;
+}
+
+.join-title {
+	font-weight: 700;
+	font-size: 1.6em;
+	line-height: 1.05;
+	letter-spacing: -0.01em;
+	text-transform: uppercase;
+	margin: 0 0 0.4em;
+}
+
+.join-qr {
+	width: calc(var(--ui) * 9);
+	margin: 0.2em 0 0.8em;
+}
+
+.join-qr svg {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+.join-text {
+	margin: 0;
+	font-weight: 300;
+	color: #cfcfcf;
+}
+
+.join-url:empty {
+	display: none;
+}
+
+.join-url {
+	font-weight: 700;
+	font-size: 1.45em;
+	color: var(--accent);
+	margin: 0.25em 0 0.6em;
+	font-variant-numeric: tabular-nums;
+}
+
+.join-count {
+	margin: 0;
+	font-size: 0.8em;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--muted);
+}
+
+/* ---------- zone tags ---------- */
+
+#tags {
+	position: fixed;
+	inset: 0;
+	pointer-events: none;
+}
+
+/* placed by overlay.js at the top edge of its zone (translate), centred above that point */
+.tag {
+	position: absolute;
+	left: 0;
+	top: 0;
+	opacity: 0;
+	transition: opacity 0.3s linear;
+	will-change: transform, opacity;
+}
+
+.tag-inner {
+	width: max-content;
+	max-width: 26em;
+	text-align: center;
+	font-size: var(--ui);
+	translate: -50% -100%; /* centred above the anchor point */
+}
+
+.tag.below .tag-inner {
+	translate: -50% 0; /* hanging below the anchor point */
+}
+
+.tag-inner > * {
+	display: block;
+}
+
+.tag-zone {
+	font-size: calc(var(--ui) * 0.8);
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	color: var(--accent);
+	font-weight: 700;
+	margin-bottom: 0.2em;
+}
+
+.tag-group {
+	font-weight: 700;
+	font-size: calc(var(--ui) * 1.35);
+	line-height: 1.05;
+	text-transform: uppercase;
+	letter-spacing: -0.01em;
+	text-shadow: 0 0 1em #000;
+}
+
+.tag-product {
+	margin-top: 0.3em;
+	font-size: calc(var(--ui) * 0.85);
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: #ddd;
+	text-shadow: 0 0 1em #000;
+}
+
+.tag-product:empty {
+	display: none;
+}
+
+@keyframes rise {
+	from {
+		opacity: 0;
+		transform: translateY(10px);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#join {
+		animation: none;
+	}
+}

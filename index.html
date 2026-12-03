@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>A@W Materiaalmuur</title>
+	</head>
+	<body>
+		<canvas id="wall" role="img" aria-label="Interactive particle wall: building-material photos as drifting clouds of light. Touch or click and hold to gather a material, or choose one on your phone."></canvas>
+
+		<!-- phone zones: a tag per zone (filled by src/wall/overlay.js) -->
+		<div id="tags" aria-live="polite"></div>
+
+		<!-- how to join with a phone; shown only while the phone server is reachable -->
+		<aside id="join" hidden>
+			<div class="join-mark">ARCHITECT<br />@WORK</div>
+			<p class="join-title">The material network</p>
+			<div class="join-qr" id="join-qr" role="img" aria-label="QR code that opens the phone page"></div>
+			<p class="join-text" id="join-text"></p>
+			<p class="join-url" id="join-url"></p>
+			<p class="join-count" id="join-count"></p>
+		</aside>
+
+		<p id="message" role="status" hidden></p>
+		<script type="module" src="/src/wall/main.js"></script>
+	</body>
+</html>

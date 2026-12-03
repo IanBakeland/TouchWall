@@ -1,0 +1,76 @@
+// Parameter panel: the "Field", "Touch" and "Zones" pages of the TouchDesigner project.
+// Press H to show / hide it.
+
+import GUI from 'lil-gui';
+
+export function createGui({ field, touch, zones, groups, stats, onSeed, onWallSize }) {
+	const gui = new GUI({ title: 'Materiaalmuur  (H = hide)' });
+	gui.add(stats, 'fps').listen().disable();
+
+	const forms = gui.addFolder('Forms');
+	forms.add(field, 'seed', 0, 100, 1).name('Seed').onFinishChange(onSeed);
+	forms.add(field, 'blobs', 1, 8, 1).name('Number of Forms');
+	forms.add(field, 'blobFraction', 0, 1).name('Particles in Forms');
+	forms.add(field, 'blobSizeMin', 0.1, 3).name('Form Radius Min (m)');
+	forms.add(field, 'blobSizeMax', 0.1, 3).name('Form Radius Max (m)');
+	forms.add(field, 'warp', 0, 2).name('Organic Warp');
+	forms.add(field, 'edgeDust', 0, 2).name('Edge Dust');
+	forms.add(field, 'webAlpha', 0, 1).name('Web Brightness');
+	forms.add(field, 'pointSize', 0.5, 10).name('Point Size (px)');
+
+	const filaments = gui.addFolder('Filaments');
+	filaments.add(field, 'filaments', 0, 120, 1).name('Filaments');
+	filaments.add(field, 'streamAmount', 0, 0.2).name('Stream Amount');
+	filaments.add(field, 'streamSpeed', 0, 2).name('Stream Speed');
+	filaments.add(field, 'filamentGlow', 0, 1).name('Filament Glow');
+
+	const motion = gui.addFolder('Motion');
+	motion.add(field, 'flowSpeed', 0, 5).name('Flow Speed');
+	motion.add(field, 'drift', 0, 1.5).name('Form Drift (m)');
+	motion.add(field, 'shimmer', 0, 1).name('Particle Shimmer');
+	motion.add(field, 'turbulence', 0, 2).name('3D Turbulence');
+	motion.add(field, 'imageCycle', 3, 120).name('Image Cycle (s)');
+	motion.add(field, 'response', 0.1, 3).name('Response Speed');
+	motion.add(field, 'damping', 0.2, 1.5).name('Damping');
+
+	const depth = gui.addFolder('Depth & Light');
+	depth.add(field, 'depth', 0, 2).name('Depth Range (m)');
+	depth.add(field, 'depthFog', 0, 1).name('Depth Fade');
+	depth.add(field, 'shading', 0, 1).name('Surface Light & Shadow');
+	depth.add(field, 'cameraSway', 0, 6).name('Camera Parallax (deg)');
+
+	const colour = gui.addFolder('Colour');
+	colour.add(field, 'vibrance', 0, 1.5).name('Colour Vibrance');
+	colour.add(field, 'contrast', 0, 1).name('Colour Contrast');
+	colour.add(field, 'warmth', -0.2, 0.2).name('Colour Warmth');
+	colour.add(field, 'exposure', -0.5, 0.8).name('Exposure');
+
+	const hand = gui.addFolder('Touch');
+	hand.add(touch, 'radius', 0.1, 1.5).name('Radius (m)');
+	hand.add(touch, 'attack', 0.05, 5).name('Attack (s)');
+	hand.add(touch, 'release', 0.05, 5).name('Release (s)');
+	hand.add(touch, 'followLag', 0, 2).name('Follow Delay (s)');
+	hand.add(field, 'orbit', 0, 3).name('Orbit Around Hand');
+	hand.add(field, 'freeFraction', 0, 1).name('Free Particles Around Hand');
+	hand.add(touch, 'useMouse').name('Use Mouse / Touch');
+	hand.add(touch, 'testTouch').name('Test Touch (T)').listen();
+	hand.add(touch, 'testPosX', -3, 3).name('Test Pos X (m)');
+	hand.add(touch, 'testPosY', -1.25, 1.25).name('Test Pos Y (m)');
+
+	// "none" = -1: the test phone is off
+	const groupOptions = { none: -1 };
+	groups.forEach((g) => (groupOptions[g.name] = g.id));
+	const phones = gui.addFolder('Phone Zones');
+	phones.add(zones, 'radius', 0.3, 2).name('Zone Radius (m)');
+	phones.add(zones, 'fade', 0.2, 6).name('Fade (s)');
+	phones.add(field, 'edgeFray', 0, 1).name('Edge Fray');
+	phones.add(zones, 'testGroup', groupOptions).name('Test Phone Group');
+	phones.add(zones, 'testSlot', 0, 5, 1).name('Test Phone Zone');
+
+	const wall = gui.addFolder('Wall');
+	wall.add(field, 'wallSizeX', 1, 20).name('Wall Width (m)').onFinishChange(onWallSize);
+	wall.add(field, 'wallSizeY', 0.5, 10).name('Wall Height (m, ?fit=wall)').onFinishChange(onWallSize);
+
+	gui.folders.forEach((f) => f.close());
+	return gui;
+}

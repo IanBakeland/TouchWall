@@ -1,0 +1,91 @@
+// Touch input: mouse or fingers on the canvas -> smoothed touch slots for the shader.
+// Port of /project1/touch_input (panel_mouse + script_touches_callbacks).
+//
+// Every slot is {x, y, s, r}: position on the wall in meters (0,0 = centre), strength
+// 0..1 (fades in on touch, fades out on release) and radius in meters. s = 0 is unused.
+// Pointer events give real multi-touch on touch screens; later the lidar can feed
+// rawTouches() the same way.
+
+import { MAX_TOUCHES } from '../shared/config.js';
+
+export function createTouch(canvas, cfg, wallSize) {
+	const pointers = new Map(); // pointerId -> {x, y} in wall meters
+	const slots = Array.from({ length: MAX_TOUCHES }, () => ({ x: 0, y: 0, s: 0, r: cfg.radius }));
+
+	function toWall(e) {
+		const rect = canvas.getBoundingClientRect();
+		const u = (e.clientX - rect.left) / rect.width;
+		const v = 1 - (e.clientY - rect.top) / rect.height;
+		const { x: W, y: H } = wallSize();
+		return { x: (u - 0.5) * W, y: (v - 0.5) * H };
+	}
+
+	canvas.addEventListener('pointerdown', (e) => {
+		try {
+			canvas.setPointerCapture(e.pointerId); // keep the touch while dragging outside
+		} catch {
+			// synthetic events (tests) have no real pointer to capture
+		}
+		pointers.set(e.pointerId, toWall(e));
+	});
+	canvas.addEventListener('pointermove', (e) => {
+		if (pointers.has(e.pointerId)) pointers.set(e.pointerId, toWall(e));
+	});
+	// A touch that never ends would hold a formation on the wall forever, so every way a
+	// pointer can go away releases it. lostpointercapture also covers cases where the
+	// browser drops the pointer without a pointerup (window switch, system gesture).
+	const release = (e) => pointers.delete(e.pointerId);
+	canvas.addEventListener('pointerup', release);
+	canvas.addEventListener('pointercancel', release);
+	canvas.addEventListener('lostpointercapture', release);
+
+	// Every hand / finger touching right now, in wall meters.
+	function rawTouches() {
+		const touches = [];
+		if (cfg.useMouse) touches.push(...pointers.values());
+		if (cfg.testTouch) touches.push({ x: cfg.testPosX, y: cfg.testPosY });
+		// Lidar touches will be appended here later.
+		return touches;
+	}
+
+	// Same matching and fading as onCook() in script_touches_callbacks.
+	function update(dt) {
+		dt = Math.max(dt, 1e-4);
+		const attack = dt / Math.max(cfg.attack, 1e-3);
+		const releaseStep = dt / Math.max(cfg.release, 1e-3);
+		const held = new Array(MAX_TOUCHES).fill(false);
+
+		// match raw touches to slots: nearest live slot, else the weakest slot
+		for (const { x, y } of rawTouches()) {
+			let best = -1;
+			let bestD = cfg.matchDist;
+			slots.forEach((sl, i) => {
+				if (held[i] || sl.s <= 0) return;
+				const d = Math.hypot(sl.x - x, sl.y - y);
+				if (d < bestD) { best = i; bestD = d; }
+			});
+			if (best < 0) {
+				const free = slots.map((_, i) => i).filter((i) => !held[i]);
+				if (!free.length) continue;
+				// a new touch takes the weakest slot: an empty one, or else the formation that
+				// has faded the most, so a new visitor always gets a response
+				best = free.reduce((a, b) => (slots[b].s < slots[a].s ? b : a));
+				if (slots[best].s <= 0) { slots[best].x = x; slots[best].y = y; }
+			}
+			// follow the hand with a soft delay (Follow Delay), never rigidly; exponential
+			// smoothing with exp(-dt / lag) behaves the same at 60 and 120 fps
+			const k = cfg.followLag <= 0 ? 1 : 1 - Math.exp(-dt / cfg.followLag);
+			slots[best].x += (x - slots[best].x) * k;
+			slots[best].y += (y - slots[best].y) * k;
+			held[best] = true;
+		}
+
+		slots.forEach((sl, i) => {
+			sl.s = held[i] ? Math.min(1, sl.s + attack) : Math.max(0, sl.s - releaseStep);
+			sl.r = cfg.radius;
+		});
+		return slots;
+	}
+
+	return { update };
+}
