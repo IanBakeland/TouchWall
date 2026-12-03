@@ -1,6 +1,6 @@
 # Runs the tests (Node + Python) and a production build on every push and pull request.
-# No deployment: the installation runs locally next to its LiDAR, and the phone page and
-# Cloudflare Worker are already deployed from ThreeToTouchDesigner (see README).
+# The online demo is deployed by pages.yml; the installation itself runs locally next to its
+# LiDAR, and the Cloudflare Worker is deployed from ThreeToTouchDesigner (see README).
 name: Test
 
 on:

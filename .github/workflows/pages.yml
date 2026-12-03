@@ -1,0 +1,47 @@
+# Publishes an online demo of the wall on GitHub Pages on every push to main.
+# A web page cannot reach a LiDAR, so the demo is built with VITE_INPUT=mouse: mouse or finger
+# on the screen is the input (?input=lidar still forces LiDAR mode). Phones join through the
+# existing Cloudflare Worker of ThreeToTouchDesigner (public address, nothing redeployed);
+# the QR code opens this site's own phone page, which talks to that same Worker.
+# Based on https://vite.dev/guide/static-deploy#github-pages
+name: Deploy demo to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# one deploy at a time; a newer push wins
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+        env:
+          VITE_INPUT: mouse
+          VITE_PHONE_SERVER: https://aw-materiaalmuur-phones.materiaalmuur-web.workers.dev/
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ./dist
+      - id: deployment
+        uses: actions/deploy-pages@v5
