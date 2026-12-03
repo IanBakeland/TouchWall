@@ -152,6 +152,15 @@ def read_fake():
         time.sleep(0.1)
 
 
+def exit_with_parent():
+    """Stop when the process that started us is gone (Vite killed, terminal closed), so no orphan
+    bridge keeps the serial port and port 8010 busy for the next start."""
+    parent = os.getppid()
+    while os.getppid() == parent:
+        time.sleep(1)
+    os._exit(0)
+
+
 # ─── HTTP ────────────────────────────────────────────────────────────────────
 
 class BridgeServer(ThreadingHTTPServer):
@@ -230,6 +239,7 @@ if __name__ == '__main__':
     args = ap.parse_args()
     # Daemon thread: it stops by itself when the HTTP server exits (Ctrl+C).
     threading.Thread(target=read_fake if args.fake else partial(read_lidar, args.device), daemon=True).start()
+    threading.Thread(target=exit_with_parent, daemon=True).start()
     print(f'lidar bridge on http://{args.host}:{args.port}/lidar/scan' + ('  (fake lidar)' if args.fake else ''))
     try:
         BridgeServer((args.host, args.port), Handler).serve_forever()
