@@ -14,5 +14,5 @@ __pycache__/
 # LiDAR calibration of this installation (written by the bridge)
 bridge/calibration.json
 
-# local settings (copy .env.example)
-.env
+# local overrides of .env (e.g. local-only phones)
+.env.local
