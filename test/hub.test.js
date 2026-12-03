@@ -1,0 +1,33 @@
+// Checks for server/hub.js, the phone API shared by the local server and the Worker (npm test).
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { createHub } from '../server/hub.js';
+
+const library = { photos: [{ groupId: 0 }, { groupId: 1 }], groups: [{}, {}] };
+const params = (o) => new URLSearchParams(o);
+
+test('rejects bad session ids, numbers and routes', () => {
+	const hub = createHub(library);
+	assert.equal(hub.request('select', params({ sid: 'a b', g: '0' }))[0], 400);
+	assert.equal(hub.request('select', params({ sid: '<x>', g: '0' }))[0], 400);
+	assert.equal(hub.request('nope', params({ sid: 'a' }))[0], 404);
+	// "1e0" and "0x1" are not plain whole numbers: treated as no choice (clear)
+	assert.deepEqual(hub.request('select', params({ sid: 'a', g: '1e0' })), [200, { slot: null, group: null, product: -1 }]);
+	assert.deepEqual(hub.request('select', params({ sid: 'a', g: '1' })), [200, { slot: 0, group: 1, product: -1 }]);
+});
+
+test('a wall gets the zones at once, then only changes', () => {
+	const hub = createHub(library);
+	const events = [];
+	const remove = hub.addWall((text) => events.push(text));
+	assert.equal(events.length, 1);
+	hub.request('select', params({ sid: 'a', g: '0' }));
+	hub.request('ping', params({ sid: 'a' })); // nothing changed
+	hub.tick();
+	assert.equal(events.length, 2);
+	assert.match(events[1], /^event: zones\ndata: \[\{"sid":"a","group":0,"product":-1\}/);
+	remove();
+	assert.equal(hub.wallCount, 0);
+});
