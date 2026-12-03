@@ -114,14 +114,13 @@ export function createLidar({ base = 'lidar/', onFrame = () => {} } = {}) {
 				saved = null;
 			}
 		}
+		settingsLoaded = true;
 		// An operator may already have started calibrating before this arrived: theirs wins.
 		if (saved && typeof saved === 'object' && !pipeline.calibrating && !pipeline.zone) {
 			if (Number.isFinite(saved.rotate)) view.rotate = ((Math.round(saved.rotate) % 360) + 360) % 360;
 			if (typeof saved.mirror === 'boolean') view.mirror = saved.mirror;
-			settingsLoaded = true;
 			if (pipeline.setCorners(saved.corners) && !fromFile) saveSettings(); // restore the file
 		}
-		settingsLoaded = true;
 		onFrame();
 	}
 

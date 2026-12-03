@@ -178,9 +178,9 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):                                    # quiet: one line per request is noise
         pass
 
-    def _send(self, status, body=b'', kind='application/json'):
+    def _send(self, status, body=b''):
         self.send_response(status)
-        self.send_header('Content-Type', kind)
+        self.send_header('Content-Type', 'application/json')
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-store')
         self.end_headers()

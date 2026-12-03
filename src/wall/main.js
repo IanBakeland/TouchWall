@@ -128,8 +128,7 @@ async function init() {
 		if (key === 'd') debug = !debug;
 		else if (key === 'c') setStage('calibrate');
 		else if (key === 'v' && lidar.calibrated) setStage('verify');
-		else if (key === 'enter' && stage === 'verify' && canGoLive) setStage('live');
-		else if (key === 'escape' && stage === 'verify' && canGoLive) setStage('live');
+		else if ((key === 'enter' || key === 'escape') && stage === 'verify' && canGoLive) setStage('live');
 		else if (key === 'escape' && stage === 'calibrate') {
 			if (canGoLive) setStage('live'); // keep the previous calibration
 			else lidar.startCalibration(); // nothing to go back to: start the targets again
