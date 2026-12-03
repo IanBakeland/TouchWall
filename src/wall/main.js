@@ -1,4 +1,12 @@
-// A@W Materiaalmuur on the web: entry point, render loop and colour grade.
+// TouchWall: entry point, application flow, render loop and colour grade.
+//
+// Flow (LiDAR mode, the default):
+//   setup      connect to the LiDAR bridge, learn the empty wall, load the photos
+//   calibrate  the operator touches four targets on the projected image   (only if none saved)
+//   verify     the operator checks touches land under the hand, Enter starts the wall
+//   live       the particle wall, steered by LiDAR touches
+// With a saved calibration the wall goes from setup straight to live, so a restart needs no
+// operator. ?input=mouse skips all of it and uses the mouse (development).
 //
 // TouchDesigner network               here
 //   photo_lib                      -> photos.js (+ shared/library.js for the CSV files)
@@ -25,6 +33,8 @@ import { createGui } from './gui.js';
 import { connectPhones } from './phoneLink.js';
 import { ONLINE, wallRoom } from '../shared/phoneApi.js';
 import { createOverlay } from './overlay.js';
+import { createLidar } from '../lidar/lidar.js';
+import { createOps } from '../ops/ops.js';
 
 const canvas = document.querySelector('#wall');
 const message = document.querySelector('#message');
@@ -58,15 +68,85 @@ async function init() {
 		setTimeout(() => location.reload(), 2000);
 	};
 
-	showMessage('Loading photos…');
+	const params = new URLSearchParams(location.search);
+	// ?input=mouse: development without a LiDAR: no setup screens, the mouse is the input.
+	const mouseOnly = params.get('input') === 'mouse';
+	if (mouseOnly) {
+		touchConfig.useMouse = true;
+		touchConfig.useLidar = false;
+	}
+	const stats = { fps: 0, count: 0, particles: 'loading photos…' };
+	let stage = mouseOnly ? 'live' : 'setup';
+	let debug = params.has('debug');
+	let particlesReady = false;
+	let canvasSized = false;
+	let touch = null;
+
+	// The LiDAR starts first, so the operator sees its status while the photos load.
+	const lidar = mouseOnly ? null : createLidar({
+		onFrame() {
+			advance();
+			// Only the live wall reacts: touches during calibration are for the targets.
+			touch?.setLidar(stage === 'live' ? lidar.touches : []);
+		},
+	});
+	const ops = lidar && createOps({
+		lidar,
+		stats,
+		// the projected image = the particle canvas (the window until it is sized)
+		imageRect: () => (canvasSized ? canvas.getBoundingClientRect()
+			: { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight }),
+	});
+	if (ops) requestAnimationFrame(function drawOps() {
+		ops.draw(stage, debug);
+		requestAnimationFrame(drawOps);
+	});
+
+	// Move through the flow when the LiDAR is ready for the next step.
+	function advance() {
+		if (stage === 'setup' && lidar.status.state === 'ok' && !lidar.learning && lidar.ready) {
+			if (!lidar.calibrated) setStage('calibrate');
+			else if (particlesReady) setStage('live');
+		} else if (stage === 'calibrate' && !lidar.calibrating && lidar.calibrated) {
+			setStage('verify'); // the four corners were just captured
+		}
+	}
+	function setStage(next) {
+		const previous = stage;
+		// Set first: the lidar calls onFrame() -> advance() right away, which must see the new stage.
+		stage = next;
+		if (next === 'calibrate') lidar.startCalibration();
+		else if (previous === 'calibrate') lidar.cancelCalibration();
+	}
+
+	// Operator keys (LiDAR mode). Registered before the photos load, so calibration can start
+	// at once on a new installation.
+	if (lidar) window.addEventListener('keydown', (e) => {
+		if (e.metaKey || e.ctrlKey || e.altKey || e.target instanceof HTMLInputElement) return;
+		const key = e.key.toLowerCase();
+		const canGoLive = particlesReady && lidar.calibrated;
+		if (key === 'd') debug = !debug;
+		else if (key === 'c') setStage('calibrate');
+		else if (key === 'v' && lidar.calibrated) setStage('verify');
+		else if (key === 'enter' && stage === 'verify' && canGoLive) setStage('live');
+		else if (key === 'escape' && stage === 'verify' && canGoLive) setStage('live');
+		else if (key === 'escape' && stage === 'calibrate') {
+			if (canGoLive) setStage('live'); // keep the previous calibration
+			else lidar.startCalibration(); // nothing to go back to: start the targets again
+		} else if (key === 'b') lidar.relearn();
+		else if (key === 'arrowleft') lidar.rotate(e.shiftKey ? -10 : -1);
+		else if (key === 'arrowright') lidar.rotate(e.shiftKey ? 10 : 1);
+		else if (key === 'm') lidar.toggleMirror();
+	});
+
+	if (mouseOnly) showMessage('Loading photos…');
 	const library = await fetchLibrary();
 	const photoTexture = await loadPhotoTexture(library.photos);
 	showMessage('');
-
-	const params = new URLSearchParams(location.search);
 	// ?points= must be a positive whole number; anything else falls back to the default.
 	const pointsParam = Math.floor(Number(params.get('points')));
 	const count = pointsParam > 0 ? pointsParam : field.numPoints;
+	stats.count = count;
 
 	const scene = new THREE.Scene();
 	const wallCam = createWallCamera();
@@ -78,7 +158,7 @@ async function init() {
 	const wall = { x: field.wallSizeX, y: field.wallSizeY };
 	const fit = params.get('fit') || view.fit;
 
-	const touch = createTouch(canvas, touchConfig, () => wall);
+	touch = createTouch(canvas, touchConfig, () => wall);
 
 	const overlay = createOverlay({ canvas, camera: wallCam.camera, library, cfg: zoneConfig });
 	const room = wallRoom();
@@ -115,11 +195,11 @@ async function init() {
 		renderer.setPixelRatio(Math.min(window.devicePixelRatio, view.maxPixelRatio));
 		renderer.setSize(Math.floor(w), Math.floor(h));
 		wallCam.resize(wall.x, wall.y);
+		canvasSized = true;
 	}
 	window.addEventListener('resize', resize);
 	resize();
 
-	const stats = { fps: 0 };
 	const gui = createGui({
 		field,
 		touch: touchConfig,
@@ -145,7 +225,8 @@ async function init() {
 	// ?t=<seconds> starts at a given time, e.g. to compare a frame with TouchDesigner.
 	let time = Number(params.get('t')) || 0;
 	// for debugging and benchmarking in the browser console
-	window.wall = { get time() { return time; }, stats, renderer, particles, zones, renderPipeline };
+	window.wall = { get time() { return time; }, get stage() { return stage; }, stats, renderer, particles, zones,
+		renderPipeline, lidar };
 	let last = performance.now();
 	let fpsTime = 0;
 	let fpsFrames = 0;
@@ -156,6 +237,9 @@ async function init() {
 		// fades and the camera jump. The shader clamps its own spring step further.
 		const dt = Math.min((now - last) / 1000, 0.1);
 		last = now;
+		// The setup screens cover the whole wall: no point simulating 400 000 particles
+		// nobody sees. The GPU starts working when the wall goes live.
+		if (stage !== 'live') return;
 
 		time = (time + dt * field.flowSpeed) % 10000;
 		wallCam.update(time, field.cameraSway);
@@ -183,6 +267,9 @@ async function init() {
 			fpsTime = 0;
 		}
 	});
+	particlesReady = true;
+	stats.particles = 'ready';
+	if (lidar) advance();
 }
 
 function showMessage(text) {
