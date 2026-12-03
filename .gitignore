@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.DS_Store
+# local Claude Code settings (personal, may hold permissions)
+.claude/settings.local.json
+
+# Cloudflare local dev state
+.wrangler/
+
+# Python
+__pycache__/
+*.pyc
+
+# LiDAR calibration of this installation (written by the bridge)
+bridge/calibration.json
