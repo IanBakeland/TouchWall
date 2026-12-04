@@ -1,20 +1,30 @@
 // End-to-end check of the LiDAR processing: the fake wall's whole 48 s visitor script
-// (bridge/fake.js fakeScene) replayed through src/lidar/pipeline.js, revolution by
+// (bridge/server.py fake_scene) replayed through src/lidar/pipeline.js, revolution by
 // revolution, without a browser or a real-time wait. Covers: empty wall with stray
 // reflections, one moving hand, calibration on four held corners, three hands with
 // dropouts, a leaning visitor and a fast swipe.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+
 import { createPipeline } from '../src/lidar/pipeline.js';
-import { fakeScan, roomRays } from '../bridge/fake.js';
 
-// All revolutions of one loop, 10 per second, from the same code the bridge runs.
-const rays = roomRays();
-const scans = { a: rays.map((r) => Math.round(r.angle * 100) / 100), d: [] };
-for (let i = 0; i < 480; i++) scans.d.push(fakeScan(rays, i / 10));
+// All revolutions of one loop, 10 per second, from the same Python code the bridge runs.
+// PYTHONHASHSEED pins the stray reflections, so the test is the same every run.
+const script = `
+import json, sys
+sys.path.insert(0, 'bridge')
+from server import _room_rays, fake_scan
+rays = _room_rays()
+print(json.dumps({'a': [round(a, 2) for a, _, _, _ in rays], 'd': [fake_scan(rays, i / 10) for i in range(480)]}))
+`;
+const scans = JSON.parse(execFileSync('python3', ['-c', script], {
+	env: { ...process.env, PYTHONHASHSEED: '0' },
+	maxBuffer: 64 * 1024 * 1024, // ~2 MB of JSON
+}));
 
-// The fake image is x -3000..3000, y 400..2900 mm on the wall (see bridge/fake.js).
+// The fake image is x -3000..3000, y 400..2900 mm on the wall (see server.py).
 const toImage = (x, y) => ({ x: (x + 3000) / 6000, y: (y - 400) / 2500 });
 
 test('the fake visitor script, revolution by revolution', (ctx) => {
