@@ -11,7 +11,11 @@
 // Ported from TouchLidarTest/web/touch.js and extended for a 7 x 3 m wall.
 
 export const DEFAULTS = {
-	margin: 60,         // mm a point must be nearer than the learnt scene to count
+	margin: 60,         // mm a point must be nearer than the learnt scene to count ...
+	neighbours: 1,      // ... in its own 1° bin and this many bins on each side. The rays land a little
+	                    //     differently every revolution, so at the edge of an object a ray can hit it
+	                    //     from a bin that only saw the room behind it: without this, a phantom touch
+	                    //     sits on every edge in the scan plane (seen on the real C1)
 	join: 60,           // mm between points of the same touch, right at the lidar ...
 	joinPerM: 20,       // ... plus this much per metre of distance: the rays fan out (0.72° apart is
 	                    //     13 mm at 1 m but 58 mm at the far corner of a 7 x 3 m wall, 4.6 m away)
@@ -91,6 +95,13 @@ export function createDetector(opts = {}) {
 		}
 	}
 
+	// The nearest background of a bin and its neighbours (wrapping past 0° / 360°).
+	function nearestAround(bin) {
+		let d = base[bin];
+		for (let k = 1; k <= o.neighbours; k++) d = Math.min(d, base[(bin + k) % 360], base[(bin + 360 - k) % 360]);
+		return d;
+	}
+
 	return {
 		learn,
 		get learning() { return left > 0; },
@@ -109,8 +120,8 @@ export function createDetector(opts = {}) {
 				// look nearer, never farther, so it cannot create false touches).
 				if (left > 0) base[bin] = Math.min(base[bin], d);
 				const p = toWall(angles[i], d, view.rotate, view.mirror);
-				// Foreground: learning done, clearly nearer than the background, and below the lidar.
-				p.fg = left === 0 && d < base[bin] - o.margin && p.y > 0;
+				// Foreground: learning done, clearly nearer than the background around it, and below the lidar.
+				p.fg = left === 0 && p.y > 0 && d < nearestAround(bin) - o.margin;
 				points.push(p);
 			}
 			if (left > 0) left--;

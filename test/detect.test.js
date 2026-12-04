@@ -149,6 +149,19 @@ test('a group wider than a hand (someone leaning on the wall) is ignored, not a 
 	assert.ok(out.ignored[0].w > 350);
 });
 
+test('the edge of an object is no touch, even when the rays land a little differently', () => {
+	// Something ends at 51.9°: nearer than the room behind it. The rays drift a bit every
+	// revolution (seen on the real C1), so one may fall just past the edge into a degree that
+	// only ever saw the far room while learning.
+	const scene = (a) => (a >= 51.9 && a < 60 ? 3340 : a >= 40 && a < 51.9 ? 4400 : floor(a));
+	const det = createDetector({ learnRevs: 3 });
+	for (let i = 0; i < 3; i++) det.update(angles, angles.map(scene)); // rays at 51.0, 51.75: both far
+	const drifted = angles.map((a) => a + 0.2);                          // 51.95 now hits the object
+	assert.equal(det.update(drifted, drifted.map(scene)).touches.length, 0, 'no phantom on the edge');
+	const withHand = drifted.map((a) => (a >= 54 && a <= 56 ? 2000 : scene(a)));
+	assert.equal(det.update(drifted, withHand).touches.length, 1, 'a hand next to the edge still counts');
+});
+
 test('the background heals after learning with a hand on the wall', () => {
 	const det = createDetector({ learnRevs: 2, healRevs: 5 });
 	det.update(angles, hand);
