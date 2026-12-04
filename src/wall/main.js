@@ -28,7 +28,7 @@ import { loadPhotoTexture } from './photos.js';
 import { createZones } from './zones.js';
 import { createParticles } from './particles.js';
 import { createTouch } from './touch.js';
-import { createInvite } from './invite.js';
+import { createInvite, drawInvite } from './invite.js';
 import { createWallCamera } from './camera.js';
 import { createGui } from './gui.js';
 import { connectPhones } from './phoneLink.js';
@@ -162,6 +162,7 @@ async function init() {
 	const fit = params.get('fit') || view.fit;
 
 	touch = createTouch(canvas, touchConfig, () => wall);
+	drawInvite(document.querySelector('.invite-hand'), document.querySelector('.invite-ring'));
 	const invite = createInvite(document.querySelector('#invite'), canvas, touchConfig);
 
 	const overlay = createOverlay({ canvas, camera: wallCam.camera, library, cfg: zoneConfig });

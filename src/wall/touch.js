@@ -15,7 +15,7 @@ import { MAX_TOUCHES } from '../shared/config.js';
 export function createTouch(canvas, cfg, wallSize) {
 	const pointers = new Map(); // pointerId -> {x, y} in wall meters
 	let lidar = [];             // latest LiDAR touches, {x, y} in 0..1 of the image
-	let invite = null;          // the "touch me" touch (invite.js), {x, y, s} in wall meters
+	let invite = null;          // the call to touch (invite.js), {x, y, s} in wall meters
 	let touching = false;       // a real hand on the wall in the last update (not the invite)
 	const slots = Array.from({ length: MAX_TOUCHES }, () => ({ x: 0, y: 0, s: 0, r: cfg.radius }));
 

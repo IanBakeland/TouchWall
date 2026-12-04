@@ -119,27 +119,26 @@ test('the invite touch is weak, does not count as touching, and a real touch tak
 	assert.equal(touch.touching, true);
 });
 
-test('"Touch me" waits inviteAfter seconds of no touch, then wanders left and right', () => {
-	const el = { style: {} };
+test('the call to touch waits inviteAfter seconds, then 5 s left, 5 s gone, 5 s right, ...', () => {
+	const el = { style: { setProperty() {} } };
 	const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 600, height: 250 }) };
-	const invite = createInvite(el, canvas, { inviteAfter: 15, inviteStrength: 0.3 });
+	const invite = createInvite(el, canvas, { inviteAfter: 15, inviteScale: 1, inviteStrength: 0.3 });
 	const wall = { x: 6, y: 2.5 };
+	let p;
 	const step = (seconds, touching = false) => {
-		const xs = [];
-		let p;
-		for (let t = 0; t < seconds - 1e-9; t += 1 / 60) {
-			p = invite.update(1 / 60, touching, wall);
-			if (p) xs.push(p.x);
-		}
-		return { p, xs };
+		for (let t = 0; t < seconds - 1e-9; t += 1 / 60) p = invite.update(1 / 60, touching, wall);
+		return p;
 	};
-	assert.equal(step(14.9).p, null);
-	assert.equal(el.style.opacity ?? '0', '0');
-	const { p, xs } = step(40);
-	assert.ok(Math.abs(p.s - 0.3) < 1e-9, 'full invite strength once faded in');
-	assert.ok(Math.min(...xs) < -1.5 && Math.max(...xs) > 1.5, 'visits both sides of the wall');
-	assert.equal(step(0.1, true).p, null, 'a touch sends it away');
-	assert.equal(step(14).p, null, 'and it waits the full spell again');
+	assert.equal(step(14.9), null);
+	const left = step(2.6); // 2.5 s into the first appearance: fully in
+	assert.ok(left.x < -1, `left first, got ${left.x}`);
+	assert.ok(Math.abs(left.s - 0.3) < 1e-9, 'full invite strength once faded in');
+	assert.equal(step(1).x, left.x, 'stays put while shown');
+	assert.equal(step(4), null, 'then a pause');
+	assert.ok(step(5).x > 1, 'then on the right');
+	assert.ok(step(10).x < -1, 'then left again');
+	assert.equal(step(0.1, true), null, 'a touch sends it away');
+	assert.equal(step(14), null, 'and it waits the full spell again');
 	invite.reset();
 	assert.equal(el.style.opacity, '0');
 });

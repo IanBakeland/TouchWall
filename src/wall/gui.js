@@ -58,6 +58,7 @@ export function createGui({ field, touch, zones, groups, stats, onSeed, onWallSi
 	hand.add(touch, 'testPosX', -3, 3).name('Test Pos X (m)');
 	hand.add(touch, 'testPosY', -1.25, 1.25).name('Test Pos Y (m)');
 	hand.add(touch, 'inviteAfter', 3, 120, 1).name('Invite After Idle (s)');
+	hand.add(touch, 'inviteScale', 0.5, 3).name('Invite Size');
 	hand.add(touch, 'inviteStrength', 0, 1).name('Invite Pull');
 
 	// "none" = -1: the test phone is off

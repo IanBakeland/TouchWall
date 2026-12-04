@@ -22,10 +22,10 @@
 			<p class="join-count" id="join-count"></p>
 		</aside>
 
-		<!-- "Touch me": drifts over the wall after a while without a touch (src/wall/invite.js) -->
+		<!-- call to touch: a dot hand, left and right, after a while without a touch (src/wall/invite.js) -->
 		<div id="invite" aria-hidden="true">
-			<span class="invite-ring"></span>
-			<span class="invite-text">Touch me</span>
+			<canvas class="invite-ring" width="256" height="256"></canvas>
+			<canvas class="invite-hand" width="512" height="440"></canvas>
 		</div>
 
 		<p id="message" role="status" hidden></p>
