@@ -1,6 +1,6 @@
 // ─── LiDAR input ─────────────────────────────────────────────────────────────
-// The browser end of the lidar: the connection to the bridge (bridge/server.js, inside the
-// Vite server) and the saved wall calibration. The processing itself is pipeline.js.
+// The browser end of the lidar: the connection to the bridge (bridge/server.py, through the
+// /lidar proxy) and the saved wall calibration. The processing itself is pipeline.js.
 //
 //   bridge SSE (10 Hz) -> pipeline.js -> `touches`: [{ id, x, y }], 0..1 across / down the image
 //
