@@ -2,7 +2,7 @@
 # A web page cannot reach a LiDAR, so the demo is built with VITE_INPUT=mouse: mouse or finger
 # on the screen is the input (?input=lidar still forces LiDAR mode). Phones join through the
 # existing Cloudflare Worker of ThreeToTouchDesigner (public address, nothing redeployed);
-# the QR code opens this site's own phone page, which talks to that same Worker.
+# the QR code opens the A@W visitor site (VITE_PHONE_PAGE in .env), which talks to that same Worker.
 # Based on https://vite.dev/guide/static-deploy#github-pages
 name: Deploy demo to GitHub Pages
 
