@@ -28,7 +28,7 @@ This project combines two earlier prototypes into one installation:
 RPLIDAR C1 ──USB──► bridge/server.js ──SSE /lidar/scan──► src/lidar/   ──{x,y} 0..1──► src/wall/touch.js ──► GPU particles
 (10 turns/s)        Node, reads only       (served by the    detect → track          normalised touches     slots, fades       particles.wgsl
                     (inside Vite)          Vite server)      → calibrate                                                        (unchanged)
-Phones ──► phone page ──► phone server (local Vite plugin, or the Cloudflare Worker) ──SSE──► src/wall/zones.js ──► same shader
+Phones ──► visitor site (or phone.html) ──► phone server (local Vite plugin, or the Cloudflare Worker) ──SSE──► src/wall/zones.js ──► same shader
 ```
 
 1. **Read the laser.** The lidar spins 10 times a second and measures ~500 distances per turn.
@@ -274,21 +274,25 @@ The phone part is the same code as in ThreeToTouchDesigner (`server/hub.js`, `zo
 gone, the wall keeps running without zones, and the other way round.
 
 - **Online (default):** the committed `.env` points the wall at the **existing** Worker
-  `aw-materiaalmuur-phones` (`VITE_PHONE_SERVER`), and the QR code opens TouchWall's online
-  phone page (`VITE_PHONE_PAGE`, `https://ianbakeland.com/TouchWall/phone.html`), which talks
-  to the same Worker. Phones on any Wi-Fi or on 4G / 5G can join; the wall computer needs
+  `aw-materiaalmuur-phones` (`VITE_PHONE_SERVER`), and the QR code opens the **A@W visitor
+  site** (`VITE_PHONE_PAGE`, `https://ianbakeland.com/AAW_QR_Site/?room=<code>`, repository
+  [AAW_QR_Site](https://github.com/IanBakeland/AAW_QR_Site)), which talks to the same Worker:
+  a subcategory tag or chip there forms that subcategory in the visitor's zone, opening an
+  innovation forms that product, **All** leaves the wall. TouchWall's own `phone.html` stays
+  online at `https://ianbakeland.com/TouchWall/phone.html` and works with the same rooms. Phones on any Wi-Fi or on 4G / 5G can join; the wall computer needs
   internet for this. Each wall gets a random room code (kept in the browser) inside the QR
   code, so only people who see the wall can steer it.
 - **Local only (no internet at the venue):** create `.env.local` with empty
   `VITE_PHONE_SERVER=` and `VITE_PHONE_PAGE=` lines and restart `npm start`. The Vite server
   then runs the phone server itself and the QR code holds the computer's Wi-Fi address;
-  phones must be on the same network.
+  phones must be on the same network. They get TouchWall's own `phone.html`: the visitor site
+  is on HTTPS and browsers do not let it call a server on the local network.
 
 **Online demo (GitHub Pages):** `.github/workflows/pages.yml` builds the wall with
 `VITE_INPUT=mouse` and the same Worker address on every push to `main` and publishes it at
 https://ianbakeland.com/TouchWall/ (GitHub serves project pages under the account's custom
-domain). There the wall is online itself, so the QR code opens the demo's own `phone.html`,
-which talks to the same Worker.
+domain). Vite reads the committed `.env` for that build too, so the demo's QR code also opens
+the visitor site, talking to the same Worker.
 
 **Nothing was redeployed on Cloudflare** for TouchWall. `wrangler.toml` is kept so `npx wrangler deploy`
 would update the same Worker, but only do that if `worker/`, `server/hub.js`,
@@ -300,6 +304,13 @@ is not committed.
 Why `VITE_PHONE_PAGE` was needed: the old online mode assumed the wall itself was on
 GitHub Pages and put `phone.html` next to it. TouchWall runs on the wall computer, so that
 address would be `localhost`, which phones cannot open.
+
+**How the visitor site knows the wall's products.** Both use the same Excel export, but the
+phone API numbers products by their row in `public/photos/photos.csv` (subcategory 0–24,
+photo 0–212). The visitor site keeps a generated map from its own ids to these numbers
+(`npm run import-wall-ids` there, which reads this repository's `photos.csv` and fails on any
+mismatch). **If the photo library changes here, rerun that script in AAW_QR_Site and
+redeploy it**, or phones will steer the wrong products.
 
 ---
 

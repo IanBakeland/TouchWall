@@ -24,7 +24,7 @@ RPLIDAR C1 ─USB─► bridge/lidar.js ─► bridge/server.js (inside the Vite
     src/wall/touch.js       setLidar(): 0..1 → wall metres → slots {x, y, s, r} (TD logic)
       src/wall/particles.js → shaders/particles.wgsl (touchA / touchB uniforms)
   src/ops/ops.js          operator screens on a 2D canvas, reads lidar state only
-Phones → phone page → server/hub.js (local Vite plugin, or worker/index.js online) → zones.js
+Phones → AAW_QR_Site (online) or phone.html (local) → server/hub.js (local Vite plugin, or worker/index.js online) → zones.js
 ```
 
 **The interface between the two systems is one list**: `lidar.touches`, confirmed touches on
@@ -161,6 +161,7 @@ If you could not do the browser or hardware check, say so.
 | Page reloads during an event | `npm run dev` watches files. Use `npm start`. |
 | Touches offset after changing `?fit=` | Normalised touches are relative to the **canvas**; the calibration targets are drawn on the canvas too. Recalibrate if the image area changed. |
 | Particles do not react but the debug view shows touches | Touch panel: **Use LiDAR** is off, or the stage is not `live`. |
+| Phones steer the wrong product or category | `public/photos/photos.csv` changed but AAW_QR_Site's `src/data/wall-ids.json` was not regenerated (`npm run import-wall-ids` there, then push it). |
 | WGSL / colour / phone pitfalls | See the table in ThreeToTouchDesigner's AGENTS.md §10; all still apply. |
 
 Debug handles on `window.wall`: `stage`, `lidar` (`status`, `frame`, `touches`, `corners`),

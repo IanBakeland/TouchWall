@@ -89,8 +89,11 @@ both from ThreeToTouchDesigner:
 
 - **Zone tags** on the wall: "ZONE 03" (blue), the category in bold uppercase and, when a
   product is chosen, "PRODUCT · EXHIBITOR". They sit just above their zone and fade with it.
-- **The phone page**: a grid of category cards (first photo under a dark gradient; selected
-  = blue) and a product list with thumbnail, title and exhibitor.
+- **On the phone**: the A@W visitor site (AAW_QR_Site, its own DESIGN.md), which the QR code
+  opens. It confirms each pick with a toast "On the wall in zone 03", using the same two-digit
+  zone numbers as the tags. Without internet the QR code opens `phone.html` instead: a grid
+  of category cards (first photo under a dark gradient; selected = blue) and a product list
+  with thumbnail, title and exhibitor.
 
 The **join panel** (bottom left) shows the A@W mark, "The material network", the QR code and
 "n / 6 zones in use". It appears only while a phone server is reachable; **U** hides tags
