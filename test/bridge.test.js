@@ -1,4 +1,5 @@
-// The bridge: decoding the lidar's 5-byte scan nodes, and the driver on a mock serial port.
+// The bridge: decoding the lidar's 5-byte scan nodes, the driver on a mock serial port, and
+// the fake wall's ray casting and scripted visitors.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,6 +7,7 @@ import assert from 'node:assert/strict';
 import { SerialPortMock } from 'serialport';
 
 import { openLidar, parseNode } from '../bridge/lidar.js';
+import { cast, FAKE_CORNERS, fakeScene, HAND } from '../bridge/fake.js';
 
 const node = (start, quality, angle, dist) => {
 	const q6 = Math.round(angle * 64);
@@ -68,4 +70,16 @@ test('unplugging the lidar mid-scan rejects the scan, so the bridge can report i
 	const scanning = lidar.scan(() => MockLidar.last.close());
 	await assert.rejects(scanning, /disconnected/);
 	SerialPortMock.binding.reset();
+});
+
+test('fake wall: rays stop at the front of a hand, and the script runs its phases', () => {
+	// straight down (s=0, c=1) onto a hand 1 m below: the ray stops at its front edge
+	assert.equal(cast(0, 1, 3000, [[0, 1000, 50]]), 950);
+	assert.equal(cast(0, 1, 3000, [[500, 1000, 50]]), 3000, 'a ray that misses the hand reaches the floor');
+	assert.equal(cast(0, 1, 3000, [[0, -1000, 50]]), 3000, 'nothing behind the lidar');
+	assert.deepEqual(fakeScene(1), [], 'the loop starts with an empty wall to learn');
+	assert.deepEqual(fakeScene(16.5), [[...FAKE_CORNERS[0], HAND]]);
+	assert.deepEqual(fakeScene(17.6), []);
+	assert.ok(fakeScene(25.05).length === 3 && fakeScene(25.25).length === 2, 'the third hand drops out now and then');
+	assert.ok(fakeScene(36)[0][2] > 200, 'the leaning person is one wide blob');
 });
