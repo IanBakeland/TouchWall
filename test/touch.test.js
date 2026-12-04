@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createTouch } from '../src/wall/touch.js';
+import { createInvite } from '../src/wall/invite.js';
 import { MAX_TOUCHES } from '../src/shared/config.js';
 
 // A 600 x 250 px canvas showing a 6 x 2.5 m wall: 1 px = 1 cm, centre = (300, 125).
@@ -103,4 +104,42 @@ test('an empty LiDAR list releases the touch; Use LiDAR off ignores it', () => {
 	const off = setup({ useLidar: false });
 	off.touch.setLidar([{ x: 0.5, y: 0.5 }]);
 	assert.equal(live(off.run(1.1)).length, 0);
+});
+
+test('the invite touch is weak, does not count as touching, and a real touch takes over', () => {
+	const { pointer, touch, run } = setup();
+	touch.setInvite({ x: 1, y: 0, s: 0.3 });
+	const [slot] = live(run(1.1));
+	assert.ok(Math.abs(slot.s - 0.3) < 1e-9, `capped at the invite's strength, got ${slot.s}`);
+	assert.equal(touch.touching, false);
+	pointer('pointerdown', 1, 400, 125); // on the invite's spot: same slot, full strength
+	assert.equal(touch.touching, false, 'updated on the next frame');
+	touch.setInvite(null);
+	assert.equal(live(run(1.1))[0].s, 1);
+	assert.equal(touch.touching, true);
+});
+
+test('"Touch me" waits inviteAfter seconds of no touch, then wanders left and right', () => {
+	const el = { style: {} };
+	const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 600, height: 250 }) };
+	const invite = createInvite(el, canvas, { inviteAfter: 15, inviteStrength: 0.3 });
+	const wall = { x: 6, y: 2.5 };
+	const step = (seconds, touching = false) => {
+		const xs = [];
+		let p;
+		for (let t = 0; t < seconds - 1e-9; t += 1 / 60) {
+			p = invite.update(1 / 60, touching, wall);
+			if (p) xs.push(p.x);
+		}
+		return { p, xs };
+	};
+	assert.equal(step(14.9).p, null);
+	assert.equal(el.style.opacity ?? '0', '0');
+	const { p, xs } = step(40);
+	assert.ok(Math.abs(p.s - 0.3) < 1e-9, 'full invite strength once faded in');
+	assert.ok(Math.min(...xs) < -1.5 && Math.max(...xs) > 1.5, 'visits both sides of the wall');
+	assert.equal(step(0.1, true).p, null, 'a touch sends it away');
+	assert.equal(step(14).p, null, 'and it waits the full spell again');
+	invite.reset();
+	assert.equal(el.style.opacity, '0');
 });

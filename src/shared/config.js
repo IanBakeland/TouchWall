@@ -61,6 +61,8 @@ export const touch = {
 	testPosX: 0.3,         // Testposx       (m)
 	testPosY: -0.2,        // Testposy       (m)
 	matchDist: 0.8,        // MATCH_DIST in script_touches_callbacks (m)
+	inviteAfter: 15,       // (web only)     seconds without a touch before "Touch me" shows (invite.js)
+	inviteStrength: 0.3,   // (web only)     strength of the invite's own touch: the particles gather a little
 };
 
 export const view = {

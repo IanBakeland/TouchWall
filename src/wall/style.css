@@ -177,6 +177,64 @@ body {
 	display: none;
 }
 
+/* ---------- "touch me" ---------- */
+
+/* placed by invite.js: the element's origin is the invite's spot on the wall */
+#invite {
+	position: fixed;
+	left: 0;
+	top: 0;
+	opacity: 0;
+	pointer-events: none;
+	will-change: transform, opacity;
+}
+
+/* a ring of dots slowly widening around the spot, as in the virtual demo */
+.invite-ring {
+	position: absolute;
+	left: calc(var(--ui) * -5);
+	top: calc(var(--ui) * -5);
+	width: calc(var(--ui) * 10);
+	height: calc(var(--ui) * 10);
+	border: calc(var(--ui) * 0.25) dotted #fff;
+	border-radius: 50%;
+	box-sizing: border-box;
+	animation: invite-ring 2.8s ease-out infinite;
+}
+
+.invite-text {
+	position: absolute;
+	top: calc(var(--ui) * 6);
+	translate: -50% 0;
+	white-space: nowrap;
+	font-weight: 700;
+	font-size: calc(var(--ui) * 1.6);
+	letter-spacing: 0.2em;
+	text-transform: uppercase;
+	text-shadow: 0 0 1em #000;
+	animation: invite-breathe 3.7s ease-in-out infinite;
+}
+
+@keyframes invite-ring {
+	from {
+		scale: 0.7;
+		opacity: 0;
+	}
+	35% {
+		opacity: 0.6;
+	}
+	to {
+		scale: 1.25;
+		opacity: 0;
+	}
+}
+
+@keyframes invite-breathe {
+	50% {
+		opacity: 0.7;
+	}
+}
+
 @keyframes rise {
 	from {
 		opacity: 0;
@@ -185,7 +243,12 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-	#join {
+	#join,
+	.invite-text {
 		animation: none;
+	}
+	.invite-ring {
+		animation: none;
+		opacity: 0.5;
 	}
 }

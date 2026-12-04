@@ -28,6 +28,7 @@ import { loadPhotoTexture } from './photos.js';
 import { createZones } from './zones.js';
 import { createParticles } from './particles.js';
 import { createTouch } from './touch.js';
+import { createInvite } from './invite.js';
 import { createWallCamera } from './camera.js';
 import { createGui } from './gui.js';
 import { connectPhones } from './phoneLink.js';
@@ -161,6 +162,7 @@ async function init() {
 	const fit = params.get('fit') || view.fit;
 
 	touch = createTouch(canvas, touchConfig, () => wall);
+	const invite = createInvite(document.querySelector('#invite'), canvas, touchConfig);
 
 	const overlay = createOverlay({ canvas, camera: wallCam.camera, library, cfg: zoneConfig });
 	const room = wallRoom();
@@ -241,7 +243,11 @@ async function init() {
 		last = now;
 		// The setup screens cover the whole wall: no point simulating 400 000 particles
 		// nobody sees. The GPU starts working when the wall goes live.
-		if (stage !== 'live') return;
+		if (stage !== 'live') {
+			invite.reset();
+			touch.setInvite(null);
+			return;
+		}
 
 		time = (time + dt * field.flowSpeed) % 10000;
 		wallCam.update(time, field.cameraSway);
@@ -256,6 +262,8 @@ async function init() {
 			camDistance: wallCam.distance,
 			touches: touch.update(dt),
 		});
+		// one frame behind the touches: invisible, and it needs this frame's `touching`
+		touch.setInvite(invite.update(dt, touch.touching, wall));
 		uGrade.value.set(field.vibrance, field.contrast, field.warmth, field.exposure);
 
 		renderer.compute(particles.compute);
