@@ -14,7 +14,7 @@ This project combines two earlier prototypes into one installation:
 | Source | What came from it |
 |---|---|
 | [ThreeToTouchDesigner](https://github.com/IanBakeland/ThreeToTouchDesigner) | The WebGPU particle wall (a port of a TouchDesigner project), photo library, phone zones, QR code, Cloudflare Worker |
-| [TouchLidarTest](https://github.com/IanBakeland/TouchLidarTest) | The RPLIDAR C1 driver and bridge, touch detection, four-corner calibration |
+| [TouchLidarTest](https://github.com/IanBakeland/TouchLidarTest) | The RPLIDAR C1 driver and bridge (Python there, ported to Node here), touch detection, four-corner calibration |
 
 ![The live wall](docs/live.jpg)
 
@@ -23,14 +23,15 @@ This project combines two earlier prototypes into one installation:
 ## 1. How it works
 
 ```
-RPLIDAR C1 ──USB──► bridge/server.py ──SSE /lidar/scan──► src/lidar/   ──{x,y} 0..1──► src/wall/touch.js ──► GPU particles
-(10 turns/s)        Python, reads only     (via the Vite     detect → track          normalised touches     slots, fades       particles.wgsl
-                                           proxy)            → calibrate                                                        (unchanged)
+RPLIDAR C1 ──USB──► bridge/server.js ──SSE /lidar/scan──► src/lidar/   ──{x,y} 0..1──► src/wall/touch.js ──► GPU particles
+(10 turns/s)        Node, reads only       (served by the    detect → track          normalised touches     slots, fades       particles.wgsl
+                    (inside Vite)          Vite server)      → calibrate                                                        (unchanged)
 Phones ──► phone page ──► phone server (local Vite plugin, or the Cloudflare Worker) ──SSE──► src/wall/zones.js ──► same shader
 ```
 
 1. **Read the laser.** The lidar spins 10 times a second and measures ~500 distances per turn.
-   `bridge/lidar.py` reads them over USB. `bridge/server.py` streams each turn to the page.
+   `bridge/lidar.js` reads them over USB. `bridge/server.js`, running inside the Vite server,
+   streams each turn to the page.
 2. **Find the hands** (`src/lidar/detect.js`). For 2 s after start the page remembers the empty
    wall, as the nearest distance per degree. After that, anything at least 6 cm nearer is
    new. Nearby points are grouped, and each group the size of a hand is a touch. Wider groups
@@ -71,17 +72,47 @@ learns the empty room for 2 s and goes live.
 | Layer | Technology | Why |
 |---|---|---|
 | LiDAR | Slamtec **RPLIDAR C1** (Waveshare kit, CP2102N USB–serial) | 360° 2D laser, ~10 Hz, ~500 points per turn, 0.05–12 m. One sensor covers a 7 × 3 m wall from the top centre. |
-| Bridge | **Python 3 standard library** (`termios`, `select`, `http.server`, `threading`) | Browsers cannot open a serial port reliably, and Node needs a native add-on for it. Python's stdlib can, with zero installs. |
-| Transport | **Server-Sent Events** through the Vite proxy (`/lidar/*`) | One-way, 10 Hz, ~6 kB per message; works over plain HTTP, the browser has it built in, same origin so no CORS. |
+| Bridge | **Node.js** + **serialport 13** | Reads the sensor in the same Node process that already serves the page, so the whole installation is one language and one process. Chosen on the advice of our teacher; see *Why the bridge is Node.js* below. |
+| Transport | **Server-Sent Events** from the Vite server itself (`/lidar/*`) | One-way, 10 Hz, ~6 kB per message; works over plain HTTP, the browser has it built in, same origin so no CORS. |
 | Touch processing | Plain **JavaScript** modules (`src/lidar/`) | Pure functions, so the full pipeline is unit-tested in Node and replayed against a simulated wall. Costs ~0.01 ms per revolution, so it runs on the main thread. |
 | Rendering | **Three.js 0.187 WebGPU** (`WebGPURenderer`, TSL, WGSL compute) | 400 000 particles simulated on the GPU in one compute pass, ported line by line from TouchDesigner. |
-| App / server | **Vite 8** | Serves the page, hosts the local phone server and starts the LiDAR bridge, all from one command. |
+| App / server | **Vite 8** | Serves the page, hosts the local phone server and runs the LiDAR bridge, all from one command. |
 | UI | lil-gui (parameter panel), 2D canvas (operator screens), uqr (QR code) | Small, already used by the particle wall. |
 | Phones online | **Cloudflare Worker** + Durable Object (existing deployment) | One shared state per wall, free plan; see §8. |
-| Tests | `node:test`, Python `assert` | No test framework to install. |
+| Tests | `node:test` | Built into Node: no test framework to install. |
 
-No new dependencies were added to the particle wall: `three`, `lil-gui`, `uqr`, `vite` and
-`wrangler` are the same versions as in ThreeToTouchDesigner.
+The particle wall's dependencies (`three`, `lil-gui`, `uqr`, `vite`, `wrangler`) are the same
+versions as in ThreeToTouchDesigner. The only one added is `serialport`, for the bridge.
+
+### Why the bridge is Node.js
+
+A web page cannot open a USB serial port on its own, so something has to sit between the
+lidar and the page. The first version (from TouchLidarTest) was a small **Python** script:
+Python's standard library can talk to a serial port with no installs, and Node cannot do that
+without a package.
+
+We moved the bridge to **Node.js on the advice of Pieter-Jan, our teacher**. The rest of the
+project already runs on Node (Vite, the phone server, the tests), so:
+
+- the wall computer needs **one runtime** instead of two (no Python install to check),
+- the bridge runs **inside the Vite server** instead of as a second process, which removed
+  the child process, port 8010, the proxy, the restart loop and the "orphan bridge holding
+  the port" problem,
+- everything is **one language**, and the fake wall and driver are tested with the same
+  `node:test` as the rest.
+
+Alternatives we looked at:
+
+| Option | Why not |
+|---|---|
+| Keep Python | Worked and was tested on the sensor, but meant two runtimes and two processes. |
+| **Web Serial** in the browser (Chrome/Edge) | No bridge at all, but Chromium only, the port must be picked by hand once, and a page reload or crash drops the sensor. |
+| **Node + serialport** (chosen) | One native dependency (`serialport`, with prebuilt binaries for macOS, Linux and Windows), loaded only when a real lidar is used. |
+
+The cost: `serialport` contains native code. If it ever fails to load, the bridge reports the
+error on the setup screen and the fake wall (`npm run dev:fake`) still works, because it never
+loads `serialport`. The Python version is still in the Git history (up to commit `359ee4e`)
+as the reference the Node driver was ported from, line by line.
 
 ---
 
@@ -100,9 +131,9 @@ No new dependencies were added to the particle wall: `three`, `lil-gui`, `uqr`, 
 - **Wall size:** designed for about **7 × 3 m**. The far bottom corners are then ~4.6 m
   from the lidar, where neighbouring rays are ~58 mm apart, so a palm catches only 1–2
   rays. The detector allows for that (see §11).
-- **Computer:** macOS or Linux with Python 3.9+, Node 20.19+ / 22.12+, and a browser with
+- **Computer:** macOS or Linux with Node 20.19+ / 22.12+, and a browser with
   WebGPU (Chrome or Edge; Safari 26). The projector or LED wall shows the browser full screen.
-- **Check the sensor on its own:** `python3 bridge/lidar.py` prints port, model, firmware,
+- **Check the sensor on its own:** `node bridge/lidar.js` prints port, model, firmware,
   health and the scan rate of 20 turns.
 
 ---
@@ -115,7 +146,8 @@ cd TouchWall
 npm install
 ```
 
-Nothing to install for Python. Phones join over the internet out of the box (§8).
+`npm install` also installs `serialport` with a prebuilt binary for your computer; nothing
+else to install. Phones join over the internet out of the box (§8).
 
 ---
 
@@ -127,8 +159,8 @@ npm run dev          # development with hot reload on http://localhost:5173
 npm run dev:fake     # development without hardware: a simulated wall with visitors
 ```
 
-Each command also starts the LiDAR bridge (`bridge/server.py`) and restarts it if it ever
-exits. Open the address in Chrome on the wall computer and press **F** for full screen.
+Each command also runs the LiDAR bridge (`bridge/server.js`) inside the same server; it keeps
+looking for the lidar every 2 s, so plugging it in later or replugging it just works. Open the address in Chrome on the wall computer and press **F** for full screen.
 
 **Use `npm start` at the event.** The dev server reloads the page whenever a file in the
 folder changes (even Finder touching it). The built version does not.
@@ -140,7 +172,7 @@ The `LIDAR` environment variable picks the source:
 | *(unset)* | real lidar, serial port found automatically |
 | `fake` | simulated 7 × 3 m wall with a scripted 48 s visitor loop (§9) |
 | `/dev/cu.usbserial-110` | real lidar on this port |
-| `http://192.168.1.20:8010` | a bridge already running on another computer (proxy only) |
+| `http://192.168.1.20:8010` | a bridge already running on another computer (`node bridge/server.js --host 0.0.0.0`): proxy only |
 | `off` | no bridge, e.g. with `?input=mouse` |
 
 URL options: `?input=mouse` (no LiDAR, mouse is the input, for development; the default in a
@@ -246,7 +278,7 @@ address would be `localhost`, which phones cannot open.
 ## 9. Tests
 
 ```bash
-npm test             # all Node and Python tests
+npm test             # all tests (node:test)
 ```
 
 | Test | What it checks |
@@ -255,13 +287,13 @@ npm test             # all Node and Python tests
 | `test/tracker.test.js` | Confirmation, stray rejection, dropout hold, fast swipes, stable ids |
 | `test/pipeline.test.js` | **The fake wall's whole visitor script**, 480 revolutions, through the real pipeline |
 | `test/touch.test.js` | Touch slots: fades, matching, multi-touch, LiDAR coordinates → wall metres, release |
-| `test/test_lidar.py`, `test/test_bridge.py` | Lidar packet decoding; fake ray casting and scenes |
+| `test/bridge.test.js` | Lidar packet decoding; the driver on serialport's mock port (info, whole revolutions, resync after a stray byte, unplug mid-scan); fake ray casting and scenes |
 | `test/hub.test.js`, `zoneSessions.test.js`, `csv.test.js` | Phone server (from ThreeToTouchDesigner) |
 
 **Measured** (MacBook, Apple silicon):
 
-- Pipeline replay: no stray reflection ever became a touch; one hand and three hands are
-  tracked 100 % of the time; calibration on the fake corners succeeds; worst position
+- Pipeline replay: no stray reflection ever became a touch; one hand is tracked 97 % and
+  three hands 100 % of the time; calibration on the fake corners succeeds; worst position
   error **46 mm (0.8 % of the image)**; the leaning visitor never became a touch; the 7 m/s
   swipe stayed one touch 94 % of the time.
 - LiDAR processing per revolution: median **0.012 ms**, worst 0.3 ms. That is nothing next
@@ -269,23 +301,31 @@ npm test             # all Node and Python tests
 - GPU per frame at 1920 × 1080 with 400 000 particles: **3.7 ms**.
 - 3-minute soak test on `npm start` with live fake touches: JS heap flat at ~250 MB, no
   reloads, no console errors.
-- Browser checks with the fake LiDAR: the full flow setup → calibrate → verify → live; restart
-  with a saved calibration goes straight to live; killing the bridge releases all touches
+- Browser checks with the fake LiDAR (done with the earlier Python bridge): the full flow
+  setup → calibrate → verify → live; restart with a saved calibration goes straight to live; killing the bridge releases all touches
   at once and it is back within ~3 s; a frozen sensor is detected after 1 s, the offline dot
   appears after 5 s, and everything recovers; a phone choice forms its zone with a tag.
 
-**Not yet tested:** the real RPLIDAR C1 on a real 7 × 3 m wall with a projector. The
-driver itself is unchanged and was verified on hardware in TouchLidarTest, but detection
-thresholds may need tuning on site (§11).
+- Node bridge, after the move from Python: same answers on every route; a missing lidar is
+  reported and retried; 9.9 Hz through the Vite server with the fake wall; a live 43 s stream
+  through the pipeline calibrated itself and tracked three hands; a Vite restart hands the
+  bridge over without a double stream.
+
+**Not yet tested:** the **Node driver on the real RPLIDAR C1** (no sensor was attached when it
+was written; it is a line-by-line port of the Python driver that was verified on hardware, and
+is tested on a mock port), the page in a browser after the move to Node, and the real sensor
+on a real 7 × 3 m wall with a projector. Run `node bridge/lidar.js` first when the sensor is
+back. Detection thresholds may need tuning on site (§11).
 
 ---
 
 ## 10. Project structure
 
 ```
-bridge/            Python LiDAR bridge (stdlib only)
-  lidar.py           RPLIDAR C1 serial protocol
-  server.py          /lidar/scan SSE, /lidar/calibration, --fake wall
+bridge/            LiDAR bridge (Node, runs inside the Vite server)
+  lidar.js           RPLIDAR C1 serial protocol (serialport)
+  server.js          /lidar/scan SSE, /lidar/calibration; also runs on its own
+  fake.js            the simulated wall and its 48 s visitor script
 src/
   lidar/             LiDAR input: pure processing + browser connection
     detect.js          background, clusters, wall geometry, homography, calibrator
@@ -297,10 +337,10 @@ src/
     shaders/           WGSL: particles, folds, sprites, grade, noise
   shared/            config, photo library, phone API address (wall, phone page, servers)
   phone/             the phone page
-server/            Vite plugins: phone server (+ hub.js, zoneSessions.js), LiDAR bridge starter
+server/            Vite plugins: phone server (+ hub.js, zoneSessions.js), LiDAR bridge
 worker/            Cloudflare Worker for phones online (existing deployment)
 public/photos/     213 product photos + photos.csv + groups.csv
-test/              Node and Python tests
+test/              node:test tests
 docs/              screenshots, mounting diagram
 ```
 
@@ -310,8 +350,9 @@ docs/              screenshots, mounting diagram
 
 | Symptom | Cause / fix |
 |---|---|
-| Setup says *no lidar found* | Not plugged in, or a USB-C to USB-C cable (no power). Use the USB-A cable. `python3 bridge/lidar.py` checks it on its own. |
-| *No connection to the LiDAR bridge* | `python3` missing, or port 8010 taken by another bridge (stop it, or use `LIDAR=http://…`). The terminal shows `[lidar]` messages. |
+| Setup says *no lidar found* | Not plugged in, or a USB-C to USB-C cable (no power). Use the USB-A cable. `node bridge/lidar.js` checks it on its own. |
+| *Cannot lock port* / *Resource busy* | Another program has the lidar open (a second `npm start`, a serial monitor). Close it; the bridge retries every 2 s. |
+| *No connection to the LiDAR bridge* | The server is not running, or `LIDAR=off`. With `LIDAR=http://…`, the bridge on the other computer is not reachable. |
 | *The LiDAR stopped sending data* | USB hiccup or the motor stalled; the bridge retries every 2 s. Unplug and replug if it stays. |
 | Phantom touch in one spot | Something new stands against the wall. It becomes background by itself after 60 s, or press **B** with the wall clear. |
 | A spot does not react | The background was learnt with a hand there. It heals by itself after 5 s of the spot being clear, or press **B**. |
@@ -334,9 +375,17 @@ docs/              screenshots, mounting diagram
 - Up to **8 simultaneous touches** reach the particles (`MAX_TOUCHES` in the shader); extra
   touches are ignored.
 
+**Known issue: short ghost touches from stray reflections.** While porting the fake wall,
+other random stray patterns showed two cases the tracker does not catch: two stray
+reflections at almost the same angle in two turns in a row are confirmed as a touch, and a
+stray right next to a very fast swipe briefly splits it into two touches. Both last 0.2–0.3 s.
+About 1 in 4 random patterns of the fake wall trigger one; how often it happens with the real
+sensor is not measured yet. The test uses a fixed pattern (marked `ponytail:` in
+`bridge/fake.js`).
+
 **Deliberate simplifications** (marked `ponytail:` in the code): clustering is O(n²), fine
 for a few dozen foreground points; the tracker matches greedily, fine for hands that are
-not on top of each other.
+not on top of each other; the pipeline test replays one fixed stray pattern.
 
 **Not in this project:** the integration brief mentioned sound / spatial audio, material
 information cards and a "collective memory" behaviour. **None of these exist in either
