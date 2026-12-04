@@ -111,8 +111,16 @@ Alternatives we looked at:
 
 The cost: `serialport` contains native code. If it ever fails to load, the bridge reports the
 error on the setup screen and the fake wall (`npm run dev:fake`) still works, because it never
-loads `serialport`. The Python version is still in the Git history (up to commit `359ee4e`)
-as the reference the Node driver was ported from, line by line.
+loads `serialport`.
+
+One day after the switch the wall stopped seeing the bottom of the image and we went back to
+Python for a while. The cause turned out to be the lidar, tilted about 1° by its cable (§11),
+not Node: comparing the scan with the previous day's calibration showed the laser now hit the
+wall before the place where it had seen a hand the day before. Lesson: compare with a
+known-good measurement before blaming the code.
+
+The Python version is still in the Git history (last at commit `ecd5d2c`) as the reference the
+Node driver was ported from, line by line.
 
 ---
 
@@ -292,8 +300,10 @@ npm test             # all tests (node:test)
 
 **Measured** (MacBook, Apple silicon):
 
-- Pipeline replay: no stray reflection ever became a touch; one hand is tracked 97 % and
-  three hands 100 % of the time; calibration on the fake corners succeeds; worst position
+- Pipeline replay: no stray reflection ever became a touch; one hand is tracked 95 % and
+  three hands 100 % of the time (one hand is lost for 0.2 s at 6.3 s, where a stray during
+  the learning phase made a 3° dead spot until it healed: the price of the edge check in
+  §11); calibration on the fake corners succeeds; worst position
   error **46 mm (0.8 % of the image)**; the leaning visitor never became a touch; the 7 m/s
   swipe stayed one touch 94 % of the time.
 - LiDAR processing per revolution: median **0.012 ms**, worst 0.3 ms. That is nothing next
@@ -302,10 +312,9 @@ npm test             # all tests (node:test)
 - 3-minute soak test on `npm start` with live fake touches: JS heap flat at ~250 MB, no
   reloads, no console errors.
 - Browser checks with the fake LiDAR (done with the earlier Python bridge): the full flow
-  setup → calibrate → verify → live; restart with a saved calibration goes straight to live; killing the bridge releases all touches
-  at once and it is back within ~3 s; a frozen sensor is detected after 1 s, the offline dot
+  setup → calibrate → verify → live; restart with a saved calibration goes straight to live;
+  killing the bridge releases all touches at once and it is back within ~3 s; a frozen sensor is detected after 1 s, the offline dot
   appears after 5 s, and everything recovers; a phone choice forms its zone with a tag.
-
 - Node bridge, after the move from Python: same answers on every route; a missing lidar is
   reported and retried; 9.9 Hz through the Vite server with the fake wall; a live 43 s stream
   through the pipeline calibrated itself and tracked three hands; a Vite restart hands the
@@ -354,6 +363,7 @@ docs/              screenshots, mounting diagram
 | *Cannot lock port* / *Resource busy* | Another program has the lidar open (a second `npm start`, a serial monitor). Close it; the bridge retries every 2 s. |
 | *No connection to the LiDAR bridge* | The server is not running, or `LIDAR=off`. With `LIDAR=http://…`, the bridge on the other computer is not reachable. |
 | *The LiDAR stopped sending data* | USB hiccup or the motor stalled; the bridge retries every 2 s. Unplug and replug if it stays. |
+| The bottom of the image does not react, or calibration grabs the wrong spot | The lidar is tilted towards the wall, so its scan plane runs into the wall part-way down. About 1° (1–2 mm at the lidar) is enough to end the plane at ~1.3 m. A hanging cable can pull it that far. Press the lidar flat against the wall, fix the cable just below it, and check with **D** by sliding a flat hand down the wall: the ring must follow it all the way. Then **B**, **C**, **V**. |
 | Phantom touch in one spot | Something new stands against the wall. It becomes background by itself after 60 s, or press **B** with the wall clear. |
 | A spot does not react | The background was learnt with a hand there. It heals by itself after 5 s of the spot being clear, or press **B**. |
 | Touches land beside the hand | The projector or lidar moved: press **C** and calibrate again, then check with **V**. |
@@ -374,6 +384,13 @@ docs/              screenshots, mounting diagram
 - The calibration assumes the lidar and projector stay put.
 - Up to **8 simultaneous touches** reach the particles (`MAX_TOUCHES` in the shader); extra
   touches are ignored.
+
+**Edges in the scan plane** (the end of a wall panel, a door frame): the rays land a little
+differently every revolution, so a ray can catch an edge from a degree that only saw the room
+behind it while learning. That used to give a phantom touch on every edge. A point now also
+has to be nearer than the background of the neighbouring degrees (`neighbours` in
+`DEFAULTS`). The cost: a hand right next to such an edge, or next to a spot hit by a stray
+while learning (until it heals after 5 s), can be missed.
 
 **Known issue: short ghost touches from stray reflections.** While porting the fake wall,
 other random stray patterns showed two cases the tracker does not catch: two stray
