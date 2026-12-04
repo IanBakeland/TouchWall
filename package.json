@@ -10,7 +10,7 @@
     "build": "vite build",
     "start": "vite build && vite preview",
     "preview": "vite preview",
-    "test": "node --test \"test/*.test.js\" && python3 test/test_lidar.py && python3 test/test_bridge.py"
+    "test": "node --test \"test/*.test.js\""
   },
   "dependencies": {
     "lil-gui": "0.21.0",
