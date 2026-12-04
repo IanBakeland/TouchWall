@@ -17,7 +17,7 @@ Built from two reference projects that must **not** be changed from here:
 ## 2. Architecture
 
 ```
-RPLIDAR C1 ─USB─► bridge/lidar.js ─► bridge/server.js (inside the Vite server) ─SSE /lidar/scan─►
+RPLIDAR C1 ─USB─► bridge/lidar.py ─► bridge/server.py ─SSE /lidar/scan─► (Vite proxy) ─►
   src/lidar/lidar.js      connection, reconnect, stall watchdog, saved calibration
     src/lidar/pipeline.js   detect.js → tracker.js → calibrator → [{ id, x, y }] in 0..1
   src/wall/main.js        flow: setup → calibrate → verify → live; passes touches on
@@ -40,10 +40,9 @@ particle canvas). `main.js` passes it to `touch.setLidar()` while the stage is `
 
 | Path | Responsibility |
 |---|---|
-| `bridge/lidar.js` | RPLIDAR C1 serial protocol on `serialport` (loaded lazily). Port of TouchLidarTest's Python driver. |
-| `bridge/server.js` | `GET /lidar/scan` (SSE), `GET/PUT /lidar/calibration` (`bridge/calibration.json`); `createBridge()` middleware, or standalone with `node bridge/server.js` |
-| `bridge/fake.js` | The `--fake` wall: `fakeScene`, `fakeScan`, `roomRays` |
-| `server/lidarBridge.js` | Vite plugin: mounts the bridge, or proxies `/lidar` to a remote one (`LIDAR` env var) |
+| `bridge/lidar.py` | RPLIDAR C1 serial protocol (termios). Unchanged from TouchLidarTest. |
+| `bridge/server.py` | `GET /lidar/scan` (SSE), `GET/PUT /lidar/calibration` (`bridge/calibration.json`), `--fake` wall (`fake_scene`, `fake_scan`) |
+| `server/lidarBridge.js` | Vite plugin: starts/restarts the bridge, proxies `/lidar` (`LIDAR` env var) |
 | `server/phoneServer.js`, `hub.js`, `zoneSessions.js` | Local phone server (shared with the Worker) |
 | `src/lidar/detect.js` | Pure: geometry, background learning + healing, clustering, homography, calibrate, calibrator. Tuning in `DEFAULTS`. |
 | `src/lidar/tracker.js` | Pure: confirmation, dropout hold, ids. Tuning in `TRACKER_DEFAULTS`. |
@@ -54,7 +53,7 @@ particle canvas). `main.js` passes it to `touch.setLidar()` while the stage is `
 | `src/shared/` | Config (also imported by Node), library CSV, phone API address |
 | `worker/`, `wrangler.toml` | Cloudflare Worker for phones online (existing deployment) |
 | `.github/workflows/` | `test.yml` (tests + build on every push), `pages.yml` (mouse-input demo on GitHub Pages from `main`) |
-| `test/` | `node:test` tests |
+| `test/` | `node:test` and Python tests |
 
 ## 4. Commands
 
@@ -64,10 +63,10 @@ npm start              # installation: build + preview on :4173, real lidar
 npm run dev            # dev on :5173, real lidar
 npm run dev:fake       # dev with the simulated wall (no hardware)
 LIDAR=off npm run dev  # no bridge; open /?input=mouse
-npm test               # node --test test/*.test.js
+npm test               # node --test test/*.test.js + python3 test/test_lidar.py + test_bridge.py
 npm run build
-node bridge/lidar.js               # hardware check
-node bridge/server.js --fake       # bridge alone on 127.0.0.1:8010
+python3 bridge/lidar.py            # hardware check
+python3 bridge/server.py --fake    # bridge alone on :8010
 ```
 
 "Done" means `npm test` and `npm run build` pass, the page runs with 0 console errors, and
@@ -83,9 +82,7 @@ If you could not do the browser or hardware check, say so.
    hash salts; the main function stays first in each `.wgsl`; `MAX_TOUCHES` (8) and
    `MAX_ZONES` (6) must match the shader; keep the raw colour pipeline (no sRGB, no tone
    mapping). See DESIGN.md §8.
-2. **The bridge only reads the sensor** (and stores the calibration file). It is Node, inside
-   the Vite process: it must never throw out of an event handler (unplug = an `error` event,
-   always listened to), or it takes the page server down with it. Detection,
+2. **The bridge only reads the sensor** (and stores the calibration file). Detection,
    tracking and calibration maths stay in `src/lidar/`, where they are testable.
 3. **`detect.js`, `tracker.js`, `pipeline.js` stay pure**: no DOM, no `window`, no network,
    so the tests run in Node.
@@ -102,14 +99,11 @@ If you could not do the browser or hardware check, say so.
 8. **Visitors see no technical information.** Operator UI lives in `src/ops/` and is hidden in
    live mode, except the discreet offline dot.
 9. **Everything a phone sends is untrusted** (validated in `hub.js`, `worker/index.js`,
-   `zoneSessions.js`). The bridge accepts only a JSON object ≤ 4 kB on `PUT /lidar/calibration`.
-   Inside Vite it is reachable wherever Vite is (the venue network, as before through the
-   proxy); standalone it listens on 127.0.0.1 unless `--host` says otherwise.
+   `zoneSessions.js`). The bridge accepts only a JSON object ≤ 4 kB on `PUT /lidar/calibration`
+   and listens on 127.0.0.1.
 10. **Do not deploy the Worker or change Cloudflare** without explicit permission. It is
     shared with ThreeToTouchDesigner. No secrets in the repo.
-11. **Ask before adding a dependency.** The bridge uses Node's standard library plus
-    `serialport`, nothing else. Import `serialport` only inside `openLidar()`, so the fake
-    wall, the tests and the Pages build never load the native add-on.
+11. **Ask before adding a dependency.** Python stays stdlib-only.
 
 ## 6. Changing calibration or detection logic
 
@@ -129,9 +123,10 @@ If you could not do the browser or hardware check, say so.
 ## 7. Coding conventions
 
 - Tabs, single quotes, semicolons, lines under ~110 characters (as in ThreeToTouchDesigner).
+  Python: 4 spaces, snake_case.
 - Modules export a factory `createX()` returning a small object; no classes, no globals;
   `main.js` wires everything.
-- Comments explain **why**, in plain English. Section headers in `src/lidar`, `src/ops` and `bridge/`
+- Comments explain **why**, in plain English. Section headers in `src/lidar` and `src/ops`
   use `// ─── Name ───`.
 - Units: millimetres and degrees in `src/lidar` and `bridge/`; metres in `src/wall`; 0..1
   between them.
@@ -155,9 +150,8 @@ If you could not do the browser or hardware check, say so.
 |---|---|
 | Calibration never captures a corner | The calibrator got raw detections instead of tracked ones, or two hands / a stray are on the wall. |
 | Infinite recursion on stage change | `setStage()` must set `stage` before calling lidar methods: they call `onFrame()` → `advance()` synchronously. |
-| EventSource stops reconnecting | An HTTP error (404 with `LIDAR=off`, 502 from a remote bridge's proxy) closes it for good; `lidar.js` reconnects when `readyState === CLOSED`. Keep that. |
-| *Cannot lock port* in the setup screen | `serialport` opens the lidar exclusively: a second server or a serial monitor has it. During a Vite config restart this shows for up to 2 s, then the new bridge gets the port. |
-| Pipeline test fails after touching `bridge/fake.js` | The jitter and stray pattern come from `hash()`; other patterns expose the known ghost-touch edge case (README §11). Fix the tracker, not the pattern. |
+| EventSource stops reconnecting | An HTTP error (proxy 502) closes it for good; `lidar.js` reconnects when `readyState === CLOSED`. Keep that. |
+| Orphan `bridge/server.py` holding port 8010 | It exits when its parent dies (`exit_with_parent`); if one is left from elsewhere, stop it. |
 | Page reloads during an event | `npm run dev` watches files. Use `npm start`. |
 | Touches offset after changing `?fit=` | Normalised touches are relative to the **canvas**; the calibration targets are drawn on the canvas too. Recalibrate if the image area changed. |
 | Particles do not react but the debug view shows touches | Touch panel: **Use LiDAR** is off, or the stage is not `live`. |
