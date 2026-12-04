@@ -4,8 +4,8 @@ A wall you can touch. **400 000 particles** form drifting clouds of building-mat
 (the A@W Materiaalmuur). A **LiDAR** at the top of the wall feels where visitors put their
 hands, and the material under each hand gathers into a sharp product shape, then dissolves
 again when they let go. Visitors can also pick a category on their **phone** via a QR code.
-When nobody has touched the wall for 15 s, a **"Touch me"** prompt drifts over it to invite
-the next visitor (§1, *The prompt for visitors*).
+When nobody has touched the wall for 15 s, a **hand made of dots** appears, left then right,
+to invite the next visitor (§1, *The prompt for visitors*).
 
 **Online demo:** https://ianbakeland.com/TouchWall/ (WebGPU browser needed). A web page cannot
 reach a LiDAR, so the demo uses the mouse or a finger on the screen instead; the real
@@ -67,21 +67,23 @@ its own.
 A restart (power cut, crash, reboot) needs no operator: the calibration is saved, so the wall
 learns the empty room for 2 s and goes live.
 
-### The prompt for visitors: "Touch me"
+### The prompt for visitors: a hand to touch
 
 People walking past do not know the wall reacts to touch, so we added a prompt for them.
-When the live wall has had **no touch for 15 seconds**, the words **TOUCH ME**
-fade in with a slowly widening ring of dots, the same call to touch as in our virtual demo.
-It does not sit still in the middle: it glides slowly across the wall, left and right (about
-40 s for a full sweep), starting at a random spot each time. A weak touch rides along under
-it, so the particles gather a little and stream towards it as it moves: the wall shows what
-a touch does before anyone tries. The first real touch sends it away at once (that hand can
-take over its formation), and it comes back after the next 15 quiet seconds.
+When the live wall has had **no touch for 15 seconds**, a **hand made of dots** (like the
+particles) with a slowly widening ring of dots fades in: the same call to touch as in our
+virtual demo, without text. It does not sit in the middle: it shows **5 s on the left**,
+disappears for **5 s**, shows **5 s on the right**, and so on, a little further in or out each
+time. A weak touch sits under it, so the particles gather a little where the hand is: the wall
+shows what a touch does before anyone tries. The first real touch sends it away at once, and
+it comes back after the next 15 quiet seconds.
 
-That is all it does: no text beyond the prompt, nothing technical. It goes through the normal
-touch slots (`src/wall/invite.js` → `touch.setInvite()`), so the shader did not change. The
-wait and the pull are in `shared/config.js` (`touch.inviteAfter`, `touch.inviteStrength`) and
-in the **H** panel under Touch (*Invite After Idle*, *Invite Pull*; pull 0 = text only).
+That is all it does: no text, nothing technical. It goes through the normal touch slots
+(`src/wall/invite.js` → `touch.setInvite()`), so the shader did not change. The wait and the
+pull are in `shared/config.js` (`touch.inviteAfter`, `touch.inviteStrength`) and in the **H**
+panel under Touch (*Invite After Idle*, *Invite Pull*; pull 0 = only the hand, no particles).
+It is drawn bolder than in the demo (white, bigger dots, 1.5 × the size, about 0.9 m wide) so
+it stays clear on a projection; *Invite Size* (`touch.inviteScale`) sets the size.
 
 ---
 
@@ -361,7 +363,7 @@ src/
     lidar.js           bridge connection, reconnects, watchdog, saved calibration
   ops/               operator screens (setup, calibrate, verify, debug)
   wall/              the particle wall (from ThreeToTouchDesigner) + LiDAR flow in main.js
-    invite.js          the "Touch me" prompt after 15 s without a touch
+    invite.js          the dot-hand call to touch after 15 s without a touch
     shaders/           WGSL: particles, folds, sprites, grade, noise
   shared/            config, photo library, phone API address (wall, phone page, servers)
   phone/             the phone page
