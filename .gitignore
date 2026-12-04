@@ -7,6 +7,10 @@ dist/
 # Cloudflare local dev state
 .wrangler/
 
+# Python
+__pycache__/
+*.pyc
+
 # LiDAR calibration of this installation (written by the bridge)
 bridge/calibration.json
 

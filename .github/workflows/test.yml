@@ -1,4 +1,4 @@
-# Runs the tests and a production build on every push and pull request.
+# Runs the tests (Node + Python) and a production build on every push and pull request.
 # The online demo is deployed by pages.yml; the installation itself runs locally next to its
 # LiDAR, and the Cloudflare Worker is deployed from ThreeToTouchDesigner (see README).
 name: Test
