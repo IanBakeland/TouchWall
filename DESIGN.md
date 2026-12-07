@@ -110,8 +110,10 @@ All interface text uses **Helvetica** (`'Helvetica Neue', Helvetica, Arial`):
 There are no separate "information cards". Material information appears in two places,
 both from ThreeToTouchDesigner:
 
-- **Zone tags** on the wall: "ZONE 03" (blue), the category in bold uppercase and, when a
-  product is chosen, "PRODUCT · EXHIBITOR". They sit just above their zone and fade with it.
+- **Zone tags** on the wall: "ZONE 03" (blue) and the category in bold uppercase, for a
+  phone that picked a subcategory. They sit just above their zone and fade with it. A
+  picked product gets no HTML tag: its name is written in particles above the material, the
+  same as for a touch, so the wall has one text style for materials.
 - **On the phone**: the A@W visitor site (AAW_QR_Site, its own DESIGN.md), which the QR code
   opens. It confirms each pick with a toast "On the wall in zone 03", using the same two-digit
   zone numbers as the tags. Without internet the QR code opens `phone.html` instead: a grid
@@ -133,7 +135,7 @@ feel:
 | Hand rests | The web gathers around it with filaments flowing out of the hand; the nearest product streams in as a sharp cut-out (its name now and then), and its innovation words appear around it | v28's reveal and concepts |
 | Hand on a floating word | That innovation is chosen: the hand shows one of its materials | script_reveal + script_concepts |
 | Two hands near each other | A bright bridge of particles joins them; more related words appear | script_connect |
-| A phone picks a product | That exact product forms as a material at the phone's zone, with its words, like a touch there | §12 *Added* |
+| A phone picks a product | That exact product forms as a material at the phone's zone, with its name and words in particles, like a touch there; after 7 s it flows back | §12 *Added* |
 | Hand moves | The formation follows with a 0.25 s soft delay (`followLag`) | Smooths sensor jitter (±4 mm) without feeling slow |
 | Fast swipe | The formation trails behind and catches up | The tracker keeps the touch up to 8 m/s |
 | Hand briefly hidden (another hand in front) | Nothing changes for 0.2 s | Dropout hold in the tracker |
@@ -241,7 +243,7 @@ differences; add to this list when you add one.
   with its words, as if a hand touched there. Touches and phones share the reveal's 4 hand
   places; a place stays reserved until its material has flowed back, and a 5th gets none
   (as a 5th hand in TD). Picking another product lets the old one flow back and forms the
-  new one.
+  new one. A product stays 7 s (`zones.productHold`), then lets go like a hand.
 
 - The call to touch (dot hand) is not a hand for v28: it pulls the web a little but gets no
   material, no words and no bridges.

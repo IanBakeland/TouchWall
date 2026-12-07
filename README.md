@@ -76,7 +76,9 @@ Which material, which words and which bridges is decided on the CPU each frame
 (`network.js`). `compositor.js` lays the three layers over each other with a dark backing
 behind each material, a halo behind words, and bloom. A hand that lands on a floating word
 gets a material of that innovation. A product picked on a phone forms exactly that product
-at the phone's zone, as if a hand touched there; touches and phones share 4 material places.
+at the phone's zone, as if a hand touched there, with its name in particles above it (no
+HTML tag); after 7 s (*Product Hold* in the panel's *Phone Zones*) it flows back like a
+hand letting go. Touches and phones share 4 material places.
 
 The panel (**H**) has the v28 controls under *Physics*, *Material Reveal*, *Connect*,
 *Innovation* and *Colour → Bloom*. Where this port differs from the TouchDesigner file,
@@ -353,6 +355,7 @@ npm test             # all tests (node:test)
 | `test/tracker.test.js` | Confirmation, stray rejection, dropout hold, fast swipes, stable ids |
 | `test/pipeline.test.js` | **The fake wall's whole visitor script**, 480 revolutions, through the real pipeline |
 | `test/touch.test.js` | Touch slots: fades, matching, multi-touch, LiDAR coordinates → wall metres, release, hand velocity, the invite marked as not a hand |
+| `test/zones.test.js` | A phone's product stays *Product Hold* seconds, then the zone lets go; a new pick shows again; subcategories stay |
 | `test/network.test.js` | The v28 hand logic on the CPU: the shader hash, `concepts.csv`, nearest material, a material locked per hand and freed after it flowed back, bridges growing and fading, innovation words (own name + 2 related), touching a word, ambient words |
 | `test/bridge.test.js` | Lidar packet decoding; the driver on serialport's mock port (info, whole revolutions, resync after a stray byte, unplug mid-scan); fake ray casting and scenes |
 | `test/hub.test.js`, `zoneSessions.test.js`, `csv.test.js` | Phone server (from ThreeToTouchDesigner) |
@@ -490,8 +493,13 @@ off *Material Reveal* or *Innovation* in the panel (**H**) if it drops.
 
 **Not in this project:** the integration brief mentioned sound / spatial audio and a
 "collective memory" behaviour. **Neither exists in the source projects**, so they were not
-invented here. Material names appear now and then inside the material a hand reveals, on the zone tags of
-phone zones and on the phone page.
+invented here. Material names appear in particles above every material (touch or phone),
+now and then inside it, on the zone tags of a phone's subcategory and on the phone page.
+
+**Phone products and the 7 s:** the wall lets go of a product after 7 s, but the phone still
+holds it on the server, so picking **the same** product again changes nothing on the wall;
+picking another product (or a category and then the product) does. Fixing that needs a pick
+counter in the phone server and the Worker, which are shared with ThreeToTouchDesigner.
 
 ---
 
