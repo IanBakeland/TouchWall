@@ -43,7 +43,7 @@ A black wall, 6 m wide in the simulation (its height follows the screen), filled
 On top of the web, two more particle layers answer the hands:
 
 - **Material reveal** (240 000 particles shared by all hands): the cut-out of one product,
-  about 1.7 m, just above the hand, built up over ~5 s. Now and then part of it gathers into
+  about 1.7 m, just above the hand, built up over ~3 s. Now and then part of it gathers into
   the product's name, in its own colours, and melts back. The particles stream in from the
   web along a few curved paths; the wall behind the
   silhouette darkens softly and grainily, so the material reads clearly without cutting a
@@ -217,6 +217,9 @@ differences; add to this list when you add one.
 
 **Changed**
 
+- The material reveal forms faster: formation time 2 s and travel time 1 s (TD: 5 s and
+  1.8 s), so the material is complete about 3 s after a touch instead of ~7 s. Both are in
+  the panel (**H**) under *Material Reveal*.
 - The camera stays centred. The TD file has a frozen camera offset; here it would shift the
   particles away from where the touches land on the wall.
 - The text arrays hold one coverage channel (8-bit red) instead of RGBA: a quarter of the

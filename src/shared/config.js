@@ -70,8 +70,8 @@ export const reveal = {
 	relief: 0.06,          // Revealrelief   relief depth (m)
 	tremble: 0.006,        // Revealtremble  trembling (m)
 	pointSize: 2.2,        // Revealpointsize
-	formTime: 5,           // Revealformtime formation time (s)
-	travel: 1.8,           // Revealtravel   travel time of one particle (s)
+	formTime: 2,           // Revealformtime formation time (s); TD 5, faster on request (DESIGN.md §12)
+	travel: 1,             // Revealtravel   travel time of one particle (s); TD 1.8
 	reach: 2.2,            // Revealreach    reach into the web (m)
 	release: 4.5,          // Revealrelease  release time (s)
 	organic: 0.6,          // Revealorganic  organic movement
