@@ -24,11 +24,11 @@ RPLIDAR C1 ─USB─► bridge/lidar.js ─► bridge/server.js (inside the Vite
   src/wall/main.js        flow: setup → calibrate → verify → live; passes touches on
     src/wall/touch.js       setLidar(): 0..1 → wall metres → slots {x, y, s, r, vx, vy} (TD logic)
       src/wall/network.js     touches + phone products → 4 reveal hands (assignColumns) →
-                              materials.js + links.js + words.js → hand data texture (8 × 8)
-      src/wall/particles.js   web          → shaders/particles.wgsl ┐ all three: touchA/touchB
-      src/wall/reveal.js      materials    → shaders/reveal.wgsl    ├ uniforms, hand data,
-      src/wall/concepts.js    words        → shaders/concepts.wgsl  ┘ physics in sim.wgsl
-      src/wall/compositor.js  grade → layers + halo → bloom; density image for the physics
+                              materials.js + links.js → hand data texture (8 × 5);
+                              words.js → returned words → overlay.js (HTML text)
+      src/wall/particles.js   web          → shaders/particles.wgsl ┐ both: touchA/touchB uniforms,
+      src/wall/reveal.js      materials    → shaders/reveal.wgsl    ┘ hand data, physics in sim.wgsl
+      src/wall/compositor.js  grade → material layer → bloom; density image for the physics
   src/ops/ops.js          operator screens on a 2D canvas, reads lidar state only
 Phones → AAW_QR_Site (online) or phone.html (local) → server/hub.js (local Vite plugin, or worker/index.js online) → zones.js
 ```
@@ -58,7 +58,7 @@ particle canvas). `main.js` passes it to `touch.setLidar()` while the stage is `
 | `src/ops/` | Operator screens and debug panel |
 | `src/wall/` | Particle wall. `main.js` holds the application flow, keys and the frame order. |
 | `src/wall/materials.js`, `links.js`, `words.js` | Pure (no Three.js): which material each hand shows, bridges, innovation words. Tested in `network.test.js`. |
-| `src/wall/network.js` | Writes the above into the hand data texture, one column per hand / link / word (row layout in its header) |
+| `src/wall/network.js` | Writes hands and links into the hand data texture, one column each (row layout in its header); returns the words for `overlay.js` |
 | `src/wall/compositor.js` | Render targets and the output chain; mirrors the TOP chain of `/project1/particle_field` |
 | `src/shared/` | Config (also imported by Node), library CSV, phone API address |
 | `worker/`, `wrangler.toml` | Cloudflare Worker for phones online (existing deployment) |
@@ -177,9 +177,10 @@ If you could not do the browser or hardware check, say so.
 | Phones steer the wrong product or category | `public/photos/photos.csv` changed but AAW_QR_Site's `src/data/wall-ids.json` was not regenerated (`npm run import-wall-ids` there, then push it). |
 | A compute pipeline is "invalid" with no useful message | Compile the generated WGSL yourself: `device.createShaderModule({ code })` + `getCompilationInfo()`. Typical: a WGSL reserved word as a name (`from`, `target`, …), or `textureSample` after a branch (sample everything first). |
 | Material, name or word upside down | Cut-outs and text arrays are stored bottom row first (v up); render targets have v = 0 at the top: `wallTex()` / `densityAt()` in `sim.wgsl` flip it. |
-| Materials or words do nothing, web does | *Material Reveal* / *Innovation* off in the panel: their compute is skipped entirely. |
+| Materials or words do nothing, web does | *Material Reveal* / *Innovation* off in the panel (the reveal's compute is skipped entirely). |
+| A touch on a colour gives a material of another colour | `nearestPid()` in `materials.js` mirrors `makeForm()`, `formPid()` and `photoCol()` of `particles.wgsl` on 64 px thumbnails: change those shader functions and the mirror together. |
 | WGSL / colour / phone pitfalls | See the table in ThreeToTouchDesigner's AGENTS.md §10; all still apply. |
 
 Debug handles on `window.wall`: `stage`, `lidar` (`status`, `frame`, `touches`, `corners`),
-`stats`, `renderer`, `particles`, `reveal`, `concepts`, `zones`, `compositor` (its
+`stats`, `renderer`, `particles`, `reveal`, `zones`, `compositor` (its
 `renderPipeline`), `time`.

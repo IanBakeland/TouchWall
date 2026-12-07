@@ -52,14 +52,14 @@ On top of the web, two more particle layers answer the hands:
   web along a few curved paths; the wall behind the
   silhouette darkens softly and grainily, so the material reads clearly without cutting a
   hole.
-- **Innovation words** (150 000 particles): the innovation the material belongs to and two
-  related ones, written in particles near the hand where there is room, with a dark halo so
-  they stay readable on a light material. When nobody touches the wall, an ambient word
-  drifts in now and then.
+- **Innovation words** (HTML text): the innovation the material belongs to and two related
+  ones, near the hand where there is room. Each word writes itself in from left to right
+  and, when its material is gone, slides off the nearest side of the wall. When nobody
+  touches the wall, an ambient word comes and goes now and then.
 - **Bridges**: two held hands within reach of each other are joined by a bright band of
   web particles, which grows in and fades when one lets go.
 
-All three share one physics model with the web: a spring to the target, a slow curl-noise
+The materials and bridges share one physics model with the web: a spring to the target, a slow curl-noise
 flow, repulsion from dense spots (read from a small blurred density image of the last
 frame) and a wake behind a moving hand.
 
@@ -106,8 +106,10 @@ All interface text uses **Helvetica** (`'Helvetica Neue', Helvetica, Arial`):
   a small bold uppercase header ("TOUCHWALL · OPERATOR" and the four stages), large
   centred instructions, muted key hints at the bottom.
 - Debug panel: monospace (`ui-monospace, Menlo`), 12 px, aligned columns.
-- Particle text (material names, innovation words): bold Helvetica, uppercase, rendered once
+- Particle text (the name hidden in a material): bold Helvetica, uppercase, rendered once
   into a texture and written by the particles; long names get a smaller size so they fit.
+- Innovation words: bold Helvetica, uppercase, white with a soft dark shadow, 18 cm high on
+  the wall (the material's own name 1.3×).
 
 ## 6. Information on the wall
 
@@ -136,7 +138,7 @@ feel:
 | Moment | What the visitor sees | Why |
 |---|---|---|
 | Hand lands | After ~0.1 s (two lidar revolutions) the touch counts; the formation builds over 1.2 s (`attack`) | Confirmation rejects stray reflections; the fade hides the delay |
-| Hand rests | The web gathers around it with filaments flowing out of the hand; the nearest product streams in as a sharp cut-out (its name now and then), and its innovation words appear around it | v28's reveal and concepts |
+| Hand rests | The web gathers around it with filaments flowing out of the hand; a product in the colour you touched streams in as a sharp cut-out (its name now and then), and its innovation words write themselves in around it | v28's reveal and concepts |
 | Hand on a floating word | That innovation is chosen: the hand shows one of its materials | script_reveal + script_concepts |
 | Two hands near each other | A bright bridge of particles joins them; more related words appear | script_connect |
 | A phone picks a product | That exact product forms as a material at the phone's zone, with its name and words in particles, calmly like a touch there (no energy wave); after 7 s it flows back | §12 *Added* |
@@ -220,7 +222,6 @@ differences; add to this list when you add one.
 - `glsl_labels` (opacity 0 in the TD file) and the label branches of the particle shaders.
 - `geo_connect`: it is not rendered in the TD file, so the link age, energy and photo ids it
   needs are not computed. The bridges themselves are drawn by the web, as in TD.
-- The filament branch of the concepts shader: unreachable in the TD file.
 - `Revealedgeturb` and `Revealbend`: parameters that no shader reads.
 
 **Changed**
@@ -232,14 +233,23 @@ differences; add to this list when you add one.
   particles away from where the touches land on the wall.
 - The text arrays hold one coverage channel (8-bit red) instead of RGBA: a quarter of the
   memory, same shapes.
-- The width of each innovation word is measured once on the CPU when the texture is made,
-  instead of every particle scanning the texture every frame.
 - The density image is one blur pass at 192 × 80 instead of TD's blur chain: the same
   smooth "where is it crowded" image, not bit-identical.
-- Blur sizes (halo, bloom) are TD filter sizes in pixels of a 1280 px wide image, mapped to
+- Blur sizes (bloom) are TD filter sizes in pixels of a 1280 px wide image, mapped to
   a gaussian sigma; the softness is close, not identical.
-- With *Material Reveal* or *Innovation* off, their simulation is skipped instead of
-  running invisibly.
+- With *Material Reveal* off, its simulation is skipped instead of running invisibly.
+- The innovation words are plain HTML text instead of 150 000 particles (`render_concepts`,
+  `geo_concepts`, `glsl_halo`): each word writes itself in from left to right (*Write In*,
+  1.5 s) and slides off the nearest side of the wall when it leaves (*Slide Away*, 2.5 s;
+  TD: particles fading in over 2.5 s and dissolving over 6 s). Sharp at any size, no halo
+  needed, and about 20 fps more. Which words appear, where and when is still TD's
+  `script_concepts`; touching a word still forms its innovation.
+- Which material a touch gets: TD takes the nearest form's photo. Forms overlap, and the
+  nearest one may show only its dimmed background where the hand lands, so a touch on an
+  orange cloud often got a white product. Here the wall works out the colour you see at that
+  spot (every form's weight times the colour its photo shows there, both photos while a
+  form crossfades) and picks the free product whose own colour (photo under its cut-out) is
+  closest to it, preferring the photos at that spot (`nearestPid()` in `materials.js`).
 
 **Added**
 
