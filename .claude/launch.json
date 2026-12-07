@@ -12,6 +12,20 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev:fake", "--", "--port", "5174", "--strictPort"],
       "port": 5174
+    },
+    {
+      "name": "wall-fake-local-phones",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev:fake", "--", "--port", "5176", "--strictPort"],
+      "env": { "VITE_PHONE_SERVER": "", "VITE_PHONE_PAGE": "http://localhost:5175/" },
+      "port": 5176
+    },
+    {
+      "name": "qr-site-local",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "../AAW_QR_Site", "run", "dev", "--", "--port", "5175", "--strictPort"],
+      "env": { "VITE_PHONE_SERVER": "http://localhost:5176/" },
+      "port": 5175
     }
   ]
 }
