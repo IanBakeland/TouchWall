@@ -286,12 +286,13 @@ async function init() {
 		time = (time + dt * field.flowSpeed) % 10000;
 		wallCam.update(time, field.cameraSway);
 
-		overlay.update(zones.update(dt, now / 1000));
+		const phones = zones.update(dt, now / 1000);
+		overlay.update(phones);
 		const slots = touch.update(dt);
 		// one frame behind the touches: invisible, and it needs this frame's `touching`
 		touch.setInvite(invite.update(dt, touch.touching, wall));
 		network.update({
-			dt, now: now / 1000, time, slots, wall,
+			dt, now: now / 1000, time, slots, phones, wall,
 			cfg: { field, reveal: revealConfig, connect: connectConfig, concepts: conceptConfig },
 		});
 		shared.uniforms.view.value.set(0, 0, wall.x, wall.y); // the camera looks at the wall centre

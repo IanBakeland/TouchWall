@@ -7,7 +7,8 @@
 // the hand leaves, the material keeps its photo for Release Time, so its particles can flow
 // back into the web instead of vanishing with the touch.
 //
-// Touching a floating innovation word forms that innovation instead (words.js).
+// Touching a floating innovation word forms that innovation instead (words.js), and a
+// product picked on a phone forms exactly that product at its zone (assignColumns()).
 //
 // Plain logic without three.js, so it runs (and is tested) in Node too.
 
@@ -83,13 +84,35 @@ export function nearestPid(x, y, exclude, { field, wall, time: t, library }) {
 	return pid;
 }
 
-// slotCount = touch slots. Returns update(), which gives per slot
+// The material reveal has a few hand columns (MAX_HANDS in shaders/reveal.wgsl). Every
+// source that wants a material (a touch slot, a phone's product) gets one and keeps it while
+// it is there; after it left, the column stays reserved until its material has flowed back
+// (prev[k].pid < 0), so the particles of one material never jump to another.
+// cols = per column the last source or null (changed in place), sources = this frame's
+// [{ key, x, y, s, pid (forced photo id or -1) }], prev = last frame's update() result.
+// Returns the input for update(): per column { x, y, s, pid }.
+export function assignColumns(cols, sources, prev) {
+	const here = new Set(sources.map((src) => src.key));
+	cols.forEach((c, k) => {
+		if (c && !here.has(c.key) && !(prev[k]?.pid >= 0)) cols[k] = null;
+	});
+	for (const src of sources) {
+		let k = cols.findIndex((c) => c?.key === src.key);
+		if (k < 0) k = cols.indexOf(null);
+		if (k >= 0) cols[k] = src; // all columns busy: no material, like a 5th hand in TD
+	}
+	return cols.map((c) => (c
+		? { ...c, s: here.has(c.key) ? c.s : 0 }
+		: { x: 0, y: 0, s: 0, pid: -1 }));
+}
+
+// slotCount = hand columns. Returns update(), which gives per slot
 // { x, y, s, pid (-1 = none), age (s since chosen), rel (s since the hand left, 0 = stays) }.
 export function createMaterials(slotCount) {
 	const state = Array.from({ length: slotCount }, () => ({ pid: -1, since: 0, relStart: -1, prevS: 0 }));
 
 	// slots = touch slots {x, y, s}, now = wall clock (s), releaseTime = Revealrelease (s),
-	// choose(x, y, inUse) = the photo id a new hand at (x, y) shows
+	// choose(x, y, inUse, slot) = the photo id a new hand at (x, y) shows
 	return function update(slots, now, releaseTime, choose) {
 		const relTime = Math.max(releaseTime, 0.1);
 		return slots.map(({ x, y, s }, i) => {
@@ -97,7 +120,7 @@ export function createMaterials(slotCount) {
 			if (st.pid < 0) {
 				if (s > 0 && s >= st.prevS) {
 					const inUse = new Set(state.filter((o) => o.pid >= 0).map((o) => o.pid));
-					st.pid = choose(x, y, inUse);
+					st.pid = choose(x, y, inUse, slots[i]);
 					st.since = now;
 					st.relStart = -1;
 				}

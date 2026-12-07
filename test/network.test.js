@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 
 import { parseConcepts, parseLibrary } from '../src/shared/library.js';
 import { field, connect, concepts as conceptCfg, reveal as revealCfg } from '../src/shared/config.js';
-import { createMaterials, hashU, nearestPid } from '../src/wall/materials.js';
+import { assignColumns, createMaterials, hashU, nearestPid } from '../src/wall/materials.js';
 import { createLinks, MAX_LINKS } from '../src/wall/links.js';
 import { createWords, MAX_WORDS } from '../src/wall/words.js';
 
@@ -61,6 +61,27 @@ test('a hand locks its material until it has been gone for Release Time', () => 
 	assert.equal(out[0].rel, 3, 'seconds since the hand left');
 	out = update([hand(1.2, 0, 0), none()], 6.5, 4, choose);
 	assert.equal(out[0].pid, -1, 'flowed back: the slot is free again');
+});
+
+test('a phone product is a hand with that exact photo; columns stay reserved until it flowed back', () => {
+	const update = createMaterials(2);
+	const cols = [null, null];
+	const choose = (x, y, inUse, slot) => (slot.pid >= 0 ? slot.pid : 99);
+	const touch = { key: 't0', x: 1, y: 0, s: 1, pid: -1 };
+	const phone = (product) => ({ key: `p2:${product}`, x: -2, y: 0.3, s: 1, pid: product });
+	let out = update(assignColumns(cols, [touch, phone(57)], []), 0, 4, choose);
+	assert.deepEqual(out.map((h) => h.pid), [99, 57], 'the touch its nearest material, the phone its product');
+	// a third source while both columns are busy gets nothing
+	out = update(assignColumns(cols, [touch, phone(57), { key: 't1', x: 0, y: 0, s: 1, pid: -1 }], out), 1, 4, choose);
+	assert.deepEqual(out.map((h) => h.pid), [99, 57]);
+	// the phone switches product: 57 flows back first, so 80 has no column yet
+	out = update(assignColumns(cols, [touch, phone(80)], out), 2, 4, choose);
+	assert.deepEqual(out.map((h) => h.pid), [99, 57]);
+	assert.equal(out[1].s, 0, 'the old product is let go');
+	out = update(assignColumns(cols, [touch, phone(80)], out), 6.5, 4, choose); // released
+	out = update(assignColumns(cols, [touch, phone(80)], out), 6.6, 4, choose);
+	assert.deepEqual(out.map((h) => h.pid), [99, 80], 'then the new product forms in the freed column');
+	assert.deepEqual([out[1].x, out[1].y], [-2, 0.3], 'at the zone');
 });
 
 const held = (x, pid) => ({ x, y: 0, s: 1, pid, age: 5, rel: 0 });

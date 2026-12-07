@@ -2,10 +2,14 @@
 // people and the floating innovation words. The CHOP part of Particle_Web_v28 between
 // touch_input and the particle shaders:
 //   script_reveal   -> materials.js     script_touch_vel -> touch.js (vx, vy)
+//   phone_link (ForcedPid) -> a phone's product is a hand with that exact photo
 //   script_connect  -> links.js         script_concepts  -> words.js
 //
 // Everything reaches the GPU through one small float texture (like zoneData in zones.js),
 // read with textureLoad(), one column per hand / link / word:
+// Hand columns 0..REVEAL_HANDS-1 hold touches and phone products (assignColumns()); the
+// rest of rows 0..1 stays empty (photo id -1). Row 2 is per touch slot (it pairs with the
+// touch uniforms).
 //   row 0  hand k = (x, y, strength, photo id or -1)        uReveal
 //   row 1  hand k = (age (s), rel (s), 0, 0)                  uRevealAge
 //   row 2  hand k = (vx, vy, 0, 0) (m/s)                      uTouchV
@@ -17,12 +21,14 @@
 
 import * as THREE from 'three/webgpu';
 import { MAX_TOUCHES } from '../shared/config.js';
-import { createMaterials, nearestPid } from './materials.js';
+import { assignColumns, createMaterials, nearestPid } from './materials.js';
 import { createLinks } from './links.js';
 import { createWords } from './words.js';
 
 const WIDTH = MAX_TOUCHES;
 const ROWS = 8;
+const REVEAL_HANDS = 4; // must match MAX_HANDS in shaders/reveal.wgsl
+const NO_HAND = { x: 0, y: 0, s: 0, pid: -1, age: 0, rel: 0 };
 
 // library = { photos, groups, concepts }, wordWidths[concept id] = text width 0..1
 export function createNetwork({ library, wordWidths }) {
@@ -32,7 +38,9 @@ export function createNetwork({ library, wordWidths }) {
 	texture.magFilter = THREE.NearestFilter;
 	texture.needsUpdate = true;
 
-	const materials = createMaterials(MAX_TOUCHES);
+	const materials = createMaterials(REVEAL_HANDS);
+	const columns = new Array(REVEAL_HANDS).fill(null);
+	let hands = [];
 	const links = createLinks();
 	const words = createWords({ concepts: library.concepts, photos: library.photos });
 	const set = (row, col, values) => data.set(values, (row * WIDTH + col) * 4);
@@ -40,26 +48,37 @@ export function createNetwork({ library, wordWidths }) {
 	return {
 		texture,
 
-		// slots = touch slots (touch.js), now = wall clock (s), time = flow time,
-		// wall = visible wall {x, y} (m), cfg = { field, reveal, connect, concepts } (config.js)
-		update({ dt, now, time, slots, wall, cfg }) {
-			// a new hand forms the innovation of a word it touches, else the nearest material
-			const choose = (x, y, inUse) => {
+		// slots = touch slots (touch.js), phones = zone slots (zones.js), now = wall clock (s),
+		// time = flow time, wall = visible wall {x, y} (m),
+		// cfg = { field, reveal, connect, concepts } (config.js)
+		update({ dt, now, time, slots, phones, wall, cfg }) {
+			// a phone's product is formed exactly; a new hand forms the innovation of a word it
+			// touches, else the nearest material
+			const choose = (x, y, inUse, slot) => {
+				if (slot.pid >= 0) return slot.pid;
 				const cid = cfg.concepts.on ? words.hitConcept(x, y, cfg.concepts.textHeight) : -1;
 				if (cid >= 0) return words.bestMaterial(cid, inUse);
 				return nearestPid(x, y, inUse, { field: cfg.field, wall, time, library });
 			};
-			// the call to touch (invite.js) is not a hand: it gets no material
-			const real = slots.map((sl) => (sl.invite ? { ...sl, s: 0 } : sl));
-			const hands = materials(real, now, cfg.reveal.release, choose);
+			// every touch and every phone product is a hand; the call to touch (invite.js) is
+			// not: it gets no material
+			const sources = [
+				...slots.flatMap((sl, i) => (sl.s > 0 && !sl.invite
+					? [{ key: `t${i}`, x: sl.x, y: sl.y, s: sl.s, pid: -1 }] : [])),
+				...phones.flatMap((z) => (z.s > 0 && z.product >= 0
+					? [{ key: `p${z.slot}:${z.product}`, x: z.x, y: z.y, s: z.s, pid: z.product }] : [])),
+			];
+			const input = assignColumns(columns, sources, hands);
+			hands = materials(input, now, cfg.reveal.release, choose);
 			const bridges = links(dt, hands, cfg.connect);
 			const floating = words.update(dt, now, hands, wall, cfg);
 
-			hands.forEach((h, k) => {
+			for (let k = 0; k < WIDTH; k++) {
+				const h = hands[k] ?? NO_HAND;
 				set(0, k, [h.x, h.y, h.s, h.pid]);
 				set(1, k, [h.age, h.rel, 0, 0]);
-				set(2, k, [slots[k].vx, slots[k].vy, 0, 0]);
-			});
+				set(2, k, [slots[k].vx, slots[k].vy, 0, 0]); // per touch slot: the wake in sim.wgsl
+			}
 			bridges.forEach((L, k) => {
 				set(3, k, L.pos);
 				set(4, k, [L.str, 0, 0, 0]);
