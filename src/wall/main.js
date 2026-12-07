@@ -9,24 +9,33 @@
 // operator. ?input=mouse skips all of it and uses the mouse (development).
 //
 // TouchDesigner network               here
-//   photo_lib                      -> photos.js (+ shared/library.js for the CSV files)
-//   touch_input                    -> touch.js
-//   filter_zones                   -> zones.js (+ server/ for the phones)
-//   particle_field/geo_particles   -> particles.js + folds.js + shaders/*.wgsl
-//   particle_field/cam_wall        -> camera.js
-//   render_wall -> glsl_grade      -> pass() -> shaders/grade.wgsl (below)
-//   speed_time (Flow Speed)        -> `time` (below)
+//   photo_lib, photo_cut, name_lib, concept_lib -> photos.js (+ shared/library.js for the CSV files)
+//   touch_input (+ script_touch_vel)            -> touch.js
+//   filter_zones                                -> zones.js (+ server/ for the phones)
+//   script_reveal / _connect / _concepts        -> network.js (materials.js, links.js, words.js)
+//   particle_field/geo_particles                -> particles.js + folds.js (the web)
+//   particle_field/geo_reveal                   -> reveal.js (the material at every hand)
+//   particle_field/geo_concepts                 -> concepts.js (the innovation words)
+//   particle_field/cam_wall                     -> camera.js
+//   render_* -> grade -> reveal -> halo -> bloom -> compositor.js
+//   speed_time (Flow Speed)                     -> `time` (below)
 
 import * as THREE from 'three/webgpu';
-import { pass, screenUV, uniform, wgslFn } from 'three/tsl';
+import { texture, uniform } from 'three/tsl';
 
 import './style.css';
-import gradeCode from './shaders/grade.wgsl?raw';
-import { field, touch as touchConfig, view, zones as zoneConfig } from '../shared/config.js';
-import { fetchLibrary } from '../shared/library.js';
-import { loadPhotoTexture } from './photos.js';
+import {
+	concepts as conceptConfig, connect as connectConfig, field, physics, reveal as revealConfig,
+	touch as touchConfig, view, zones as zoneConfig,
+} from '../shared/config.js';
+import { fetchConcepts, fetchLibrary } from '../shared/library.js';
+import { createTextTexture, loadCutoutTexture, loadPhotoTexture } from './photos.js';
 import { createZones } from './zones.js';
+import { createNetwork } from './network.js';
+import { createCompositor } from './compositor.js';
 import { createParticles } from './particles.js';
+import { createReveal } from './reveal.js';
+import { createConcepts } from './concepts.js';
 import { createTouch } from './touch.js';
 import { createInvite, drawInvite } from './invite.js';
 import { createWallCamera } from './camera.js';
@@ -144,18 +153,44 @@ async function init() {
 
 	if (mouseOnly) showMessage('Loading photos…');
 	const library = await fetchLibrary();
-	const photoTexture = await loadPhotoTexture(library.photos);
+	const [photoTexture, cutTexture, concepts] = await Promise.all([
+		loadPhotoTexture(library.photos),
+		loadCutoutTexture(library.photos),
+		fetchConcepts(),
+	]);
+	// name_lib: material names (title, capitals), concept_lib: innovation names
+	const names = createTextTexture(library.photos.map((p) => p.title.trim().toUpperCase()));
+	const words = createTextTexture(concepts.map((c) => c.name));
 	showMessage('');
 	// ?points= must be a positive whole number; anything else falls back to the default.
 	const pointsParam = Math.floor(Number(params.get('points')));
 	const count = pointsParam > 0 ? pointsParam : field.numPoints;
 	stats.count = count;
 
-	const scene = new THREE.Scene();
 	const wallCam = createWallCamera();
 	const zones = createZones(library.groups, zoneConfig);
-	const particles = createParticles({ count, photoTexture, zoneTexture: zones.texture });
-	scene.add(particles.mesh);
+	const network = createNetwork({ library: { ...library, concepts }, wordWidths: words.widths });
+	const hands = texture(network.texture);
+	const compositor = createCompositor({ renderer, cutTexture, hands });
+
+	// what every particle system reads besides its own parameters
+	const shared = {
+		uniforms: {
+			view: uniform(new THREE.Vector4()),   // (camera x, camera y, wall width, wall height)
+			touchA: uniform(new THREE.Matrix4()), // touches 0..3, one column each: (x, y, s, r)
+			touchB: uniform(new THREE.Matrix4()), // touches 4..7
+		},
+		hands,
+		density: texture(compositor.densityTexture),
+	};
+	const wallTexture = compositor.wallTexture;
+	const zoneTexture = zones.texture;
+	const particles = createParticles({ count, photoTexture, zoneTexture, shared });
+	const reveal = createReveal({ count: revealConfig.points, cutTexture, nameTexture: names.texture, wallTexture, zoneTexture, shared });
+	const conceptLayer = createConcepts({ count: conceptConfig.points, wordTexture: words.texture, wallTexture, zoneTexture, shared });
+	// one scene per layer: they are rendered into separate images (compositor.js)
+	const scenes = Object.fromEntries([['web', particles], ['reveal', reveal], ['words', conceptLayer]]
+		.map(([name, system]) => [name, new THREE.Scene().add(system.mesh)]));
 
 	// The visible wall in meters; set by resize() (depends on the fit mode).
 	const wall = { x: field.wallSizeX, y: field.wallSizeY };
@@ -176,14 +211,6 @@ async function init() {
 	});
 	if (ONLINE) overlay.setJoin(new URL(`${PHONE_PAGE}?room=${room}`, location.href).href, false);
 
-	// render_wall -> glsl_grade
-	const grade = wgslFn(gradeCode);
-	const uGrade = uniform(new THREE.Vector4());
-	const renderPipeline = new THREE.RenderPipeline(renderer);
-	const scenePass = pass(scene, wallCam.camera);
-	const sceneTex = scenePass.getTextureNode();
-	renderPipeline.outputNode = grade({ sceneTex, sceneSampler: sceneTex, uv: screenUV, g: uGrade });
-
 	// 'fill': the canvas covers the window and the wall height follows its aspect ratio.
 	// 'wall': letterbox the canvas to wallSizeX x wallSizeY (TouchDesigner: 1280 x 533).
 	function resize() {
@@ -199,6 +226,8 @@ async function init() {
 		}
 		renderer.setPixelRatio(Math.min(window.devicePixelRatio, view.maxPixelRatio));
 		renderer.setSize(Math.floor(w), Math.floor(h));
+		const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+		compositor.resize(size.x, size.y);
 		wallCam.resize(wall.x, wall.y);
 		canvasSized = true;
 	}
@@ -207,6 +236,10 @@ async function init() {
 
 	const gui = createGui({
 		field,
+		physics,
+		reveal: revealConfig,
+		connect: connectConfig,
+		concepts: conceptConfig,
 		touch: touchConfig,
 		zones: zoneConfig,
 		groups: library.groups,
@@ -230,8 +263,8 @@ async function init() {
 	// ?t=<seconds> starts at a given time, e.g. to compare a frame with TouchDesigner.
 	let time = Number(params.get('t')) || 0;
 	// for debugging and benchmarking in the browser console
-	window.wall = { get time() { return time; }, get stage() { return stage; }, stats, renderer, particles, zones,
-		renderPipeline, lidar };
+	window.wall = { get time() { return time; }, get stage() { return stage; }, stats, renderer, particles, reveal,
+		concepts: conceptLayer, zones, compositor, lidar };
 	let last = performance.now();
 	let fpsTime = 0;
 	let fpsFrames = 0;
@@ -254,21 +287,45 @@ async function init() {
 		wallCam.update(time, field.cameraSway);
 
 		overlay.update(zones.update(dt, now / 1000));
-		particles.update({
-			renderer,
-			f: field,
-			wall,
-			time,
-			dt,
-			camDistance: wallCam.distance,
-			touches: touch.update(dt),
-		});
+		const slots = touch.update(dt);
 		// one frame behind the touches: invisible, and it needs this frame's `touching`
 		touch.setInvite(invite.update(dt, touch.touching, wall));
-		uGrade.value.set(field.vibrance, field.contrast, field.warmth, field.exposure);
+		network.update({
+			dt, now: now / 1000, time, slots, wall,
+			cfg: { field, reveal: revealConfig, connect: connectConfig, concepts: conceptConfig },
+		});
+		shared.uniforms.view.value.set(0, 0, wall.x, wall.y); // the camera looks at the wall centre
+		// each matrix column is one touch (column-major: elements[4k .. 4k+3])
+		slots.forEach((t, k) => {
+			const e = (k < 4 ? shared.uniforms.touchA : shared.uniforms.touchB).value.elements;
+			const c = (k % 4) * 4;
+			e[c] = t.x;
+			e[c + 1] = t.y;
+			e[c + 2] = t.s;
+			e[c + 3] = t.r;
+		});
 
+		// the web, then its grade: the other layers take their colours from it
+		const camDistance = wallCam.distance;
+		const common = { f: field, ph: physics, time, dt, camDistance };
+		particles.update({ ...common, renderer, wall, revealOn: revealConfig.on });
 		renderer.compute(particles.compute);
-		renderPipeline.render();
+		compositor.renderWall(scenes.web, wallCam.camera, field);
+
+		// material and words (skipped while switched off)
+		if (revealConfig.on) {
+			reveal.update({ ...common, r: revealConfig });
+			renderer.compute(reveal.compute);
+		}
+		compositor.renderLayer('reveal', revealConfig.on && scenes.reveal, wallCam.camera);
+		if (conceptConfig.on) {
+			conceptLayer.update({ ...common, c: conceptConfig, r: revealConfig });
+			renderer.compute(conceptLayer.compute);
+		}
+		compositor.renderLayer('words', conceptConfig.on && scenes.words, wallCam.camera);
+
+		compositor.render({ wall, time, r: revealConfig, c: conceptConfig, f: field });
+		compositor.renderDensity();
 
 		fpsFrames++;
 		fpsTime += dt;

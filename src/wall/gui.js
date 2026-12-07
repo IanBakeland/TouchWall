@@ -1,9 +1,9 @@
-// Parameter panel: the "Field", "Touch" and "Zones" pages of the TouchDesigner project.
-// Press H to show / hide it.
+// Parameter panel: the "Field", "Physics", "Reveal", "Connect", "Innovation", "Touch" and
+// "Zones" pages of the TouchDesigner project. Press H to show / hide it.
 
 import GUI from 'lil-gui';
 
-export function createGui({ field, touch, zones, groups, stats, onSeed, onWallSize }) {
+export function createGui({ field, physics, reveal, connect, concepts, touch, zones, groups, stats, onSeed, onWallSize }) {
 	const gui = new GUI({ title: 'Materiaalmuur  (H = hide)' });
 	gui.add(stats, 'fps').listen().disable();
 
@@ -33,6 +33,46 @@ export function createGui({ field, touch, zones, groups, stats, onSeed, onWallSi
 	motion.add(field, 'response', 0.1, 3).name('Response Speed');
 	motion.add(field, 'damping', 0.2, 1.5).name('Damping');
 
+	const phys = gui.addFolder('Physics');
+	phys.add(physics, 'flow', 0, 1).name('Fluid Flow');
+	phys.add(physics, 'repulsion', 0, 1).name('Repulsion');
+	phys.add(physics, 'wake', 0, 3).name('Hand Wake');
+
+	const mat = gui.addFolder('Material Reveal');
+	mat.add(reveal, 'on').name('Reveal On');
+	mat.add(reveal, 'size', 0.5, 3).name('Shape Size (m)');
+	mat.add(reveal, 'lift', 0, 1).name('Lift Above Hand');
+	mat.add(reveal, 'relief', 0, 0.3).name('Relief Depth (m)');
+	mat.add(reveal, 'tremble', 0, 0.03).name('Trembling (m)');
+	mat.add(reveal, 'pointSize', 0.5, 6).name('Point Size (px)');
+	mat.add(reveal, 'formTime', 0.5, 15).name('Formation Time (s)');
+	mat.add(reveal, 'travel', 0.2, 6).name('Travel Time (s)');
+	mat.add(reveal, 'reach', 0, 5).name('Reach Into Web (m)');
+	mat.add(reveal, 'release', 0.5, 15).name('Release Time (s)');
+	mat.add(reveal, 'organic', 0, 1).name('Organic Movement');
+	mat.add(reveal, 'density', 0, 1).name('Density Variation');
+	mat.add(reveal, 'hidden', 0, 0.3).name('Hidden Name');
+	mat.add(reveal, 'hiddenRhythm', 4, 60).name('Hidden Name Rhythm (s)');
+	mat.add(reveal, 'backing', 0, 1).name('Backing Darkness');
+
+	const link = gui.addFolder('Connect');
+	link.add(connect, 'on').name('Connect On');
+	link.add(connect, 'grow', 0.2, 10).name('Grow Time (s)');
+	link.add(connect, 'fade', 0.2, 10).name('Dissolve Time (s)');
+	link.add(connect, 'distance', 0.5, 10).name('Connect Distance (m)');
+
+	const words = gui.addFolder('Innovation');
+	words.add(concepts, 'on').name('Innovation On');
+	words.add(concepts, 'textHeight', 0.05, 0.5).name('Text Height (m)');
+	words.add(concepts, 'stagger', 0, 5).name('Words One By One (s)');
+	words.add(concepts, 'fadeIn', 0.2, 10).name('Fade In (s)');
+	words.add(concepts, 'fadeOut', 0.2, 15).name('Fade Out (s)');
+	words.add(concepts, 'formTime', 0.2, 8).name('Formation Time (s)');
+	words.add(concepts, 'ambientGap', 2, 60).name('Ambient Word Every (s)');
+	words.add(concepts, 'ambientLife', 2, 60).name('Ambient Word Stays (s)');
+	words.add(concepts, 'pointSize', 0.5, 4).name('Point Size (px)');
+	words.add(concepts, 'halo', 0, 1).name('Name Halo');
+
 	const depth = gui.addFolder('Depth & Light');
 	depth.add(field, 'depth', 0, 2).name('Depth Range (m)');
 	depth.add(field, 'depthFog', 0, 1).name('Depth Fade');
@@ -44,6 +84,7 @@ export function createGui({ field, touch, zones, groups, stats, onSeed, onWallSi
 	colour.add(field, 'contrast', 0, 1).name('Colour Contrast');
 	colour.add(field, 'warmth', -0.2, 0.2).name('Colour Warmth');
 	colour.add(field, 'exposure', -0.5, 0.8).name('Exposure');
+	colour.add(field, 'bloom', 0, 1).name('Bloom');
 
 	const hand = gui.addFolder('Touch');
 	hand.add(touch, 'radius', 0.1, 1.5).name('Radius (m)');

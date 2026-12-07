@@ -1,7 +1,8 @@
 // Every tunable value of the wall, in one place.
-// Defaults are copied from the live TouchDesigner project (AW_materiaalmuur.9.toe):
-// the custom parameters on /project1/particle_field (page "Field") and
-// /project1/touch_input (page "Touch") and /project1/filter_zones (page "Zones").
+// Defaults are copied from the designer's TouchDesigner project (Particle_Web_v28):
+// the custom parameters on /project1/particle_field (pages "Field", "Reveal", "Connect",
+// "Innovation", "Physics"), /project1/touch_input (page "Touch") and /project1/filter_zones
+// (page "Zones").
 // The TouchDesigner name is in the comment.
 //
 // This file is imported by the wall, the phone page and the Node server (vite.config.js),
@@ -13,14 +14,14 @@ export const field = {
 	wallSizeY: 2.5,        // Wallsizey      wall height (m)
 	seed: 4,               // Seed
 
-	blobs: 5,              // Blobs          number of forms
-	blobFraction: 0.93,    // Blobfraction   particles in forms
-	blobSizeMin: 0.95,     // Blobsizex      form radius min (m)
-	blobSizeMax: 1.4,      // Blobsizey      form radius max (m)
+	blobs: 6,              // Blobs          number of forms
+	blobFraction: 0.88,    // Blobfraction   particles in forms
+	blobSizeMin: 1.2,      // Blobsizex      form radius min (m)
+	blobSizeMax: 1.7,      // Blobsizey      form radius max (m)
 	warp: 0.7,             // Warp           organic warp
 	edgeDust: 0.8,         // Edgedust
-	webAlpha: 0.1,         // Webalpha       web brightness
-	pointSize: 2.4,        // Pointsize      point size (px at 1280 px wide)
+	webAlpha: 0.26,        // Webalpha       web brightness
+	pointSize: 3.8,        // Pointsize      point size (px at 1280 px wide)
 
 	flowSpeed: 1.0,        // Flowspeed
 	drift: 0.45,           // Drift          form drift (m)
@@ -30,23 +31,79 @@ export const field = {
 	depthFog: 0.1,         // Depthfog       depth fade
 	shading: 0.7,          // Shading        surface light & shadow
 	cameraSway: 0.0,       // Camerasway     camera parallax (deg)
-	imageCycle: 20,        // Imagecycle     image cycle (s)
+	imageCycle: 12,        // Imagecycle     image cycle (s)
 
 	response: 1.0,         // Response       response speed of the spring
-	damping: 1.0,          // Damping
+	damping: 0.65,         // Damping
 	orbit: 0.0,            // Orbit          orbit around hand
 	freeFraction: 0.4,     // Freefraction   free particles around hand
 
 	filaments: 40,         // Filaments      filaments per hand
-	streamAmount: 0.03,    // Streamamount   share of particles in filaments
+	streamAmount: 0,       // Streamamount   share of particles in filaments (v28: off, the
+	                       //                material reveal builds the material instead)
 	streamSpeed: 0.35,     // Streamspeed    filament flow speed
 	filamentGlow: 0.4,     // Filamentglow   filament glow
 	edgeFray: 0.7,         // Edgefray       how loosely a chosen product's edge frays out
 
-	vibrance: 0.6,         // Vibrance
+	vibrance: 0.8,         // Vibrance
 	contrast: 0.25,        // Contrast
 	warmth: 0.04,          // Warmth
 	exposure: 0.1,         // Exposure
+	bloom: 0.35,           // Bloom          glow around bright particles (bloom_level opacity)
+};
+
+// Physics on top of the spring (page "Physics"). Each particle system uses its own share,
+// as the uPhys expressions on its glsl_sim POP do (see the create* calls in main.js).
+export const physics = {
+	flow: 0.25,            // Physflow       fluid flow: curl noise bends every path
+	repulsion: 0.3,        // Physrepulsion  particles push out of crowded spots (web only)
+	wake: 1.0,             // Physwake       a moving hand drags particles along
+};
+
+// Material Reveal (page "Reveal"): at every hand the material of that spot is built from
+// its own particles (geo_reveal), with the cut-out photo as the mould.
+export const reveal = {
+	on: true,              // Revealon       material reveal on/off
+	points: 240000,        // Revealpoints   particles, shared by all hands (change = reload)
+	size: 1.7,             // Revealsize     shape size (m)
+	lift: 0.3,             // Reveallift     lift above the hand (part of the size)
+	relief: 0.06,          // Revealrelief   relief depth (m)
+	tremble: 0.006,        // Revealtremble  trembling (m)
+	pointSize: 2.2,        // Revealpointsize
+	formTime: 5,           // Revealformtime formation time (s)
+	travel: 1.8,           // Revealtravel   travel time of one particle (s)
+	reach: 2.2,            // Revealreach    reach into the web (m)
+	release: 4.5,          // Revealrelease  release time (s)
+	organic: 0.6,          // Revealorganic  organic movement
+	density: 0.35,         // Revealdensity  density variation
+	hidden: 0.06,          // Revealhidden   share of particles that now and then spell the name
+	hiddenRhythm: 16,      // Revealhiddenrhythm  seconds between hidden names
+	backing: 0.6,          // Revealbacking  darkening of the web behind the material
+};
+
+// Two-person Connection (page "Connect"): two hands that each hold a material and are
+// closer than `distance` grow a flowing bridge of web particles between them.
+export const connect = {
+	on: true,              // Connecton
+	grow: 3.5,             // Connectgrow    grow time (s)
+	fade: 3,               // Connectfade    dissolve time (s)
+	distance: 7,           // Connectdistance  connect distance (m)
+};
+
+// Innovation Network (page "Innovation"): innovation names float in the web as words of
+// particles; the names related to the materials on the wall come up around them.
+export const concepts = {
+	on: true,              // Concepton
+	points: 150000,        // Conceptpoints  particles (change = reload)
+	textHeight: 0.18,      // Concepttextheight  text height (m)
+	stagger: 1.2,          // Conceptstagger words one by one (s)
+	fadeIn: 2.5,           // Conceptin      fade in (s)
+	fadeOut: 6,            // Conceptout     fade out (s)
+	formTime: 2,           // Conceptformtime  formation time (s)
+	ambientGap: 9,         // Conceptambientgap   an ambient word every ... (s)
+	ambientLife: 12,       // Conceptambientlife  an ambient word stays ... (s)
+	pointSize: 1.3,        // Conceptpointsize
+	halo: 0.75,            // Namehalo (page "Concepts")  darkening behind dense letters
 };
 
 export const touch = {

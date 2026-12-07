@@ -1,14 +1,14 @@
 // Particle field + physics for the material wall, one step per frame.
 //
-// 1:1 WGSL port of two GLSL POPs in the TouchDesigner project AW_materiaalmuur.9.toe:
+// 1:1 WGSL port of two GLSL POPs in the TouchDesigner project Particle_Web_v28.toe:
 //   /project1/particle_field/geo_particles/glsl_field  -> target of every particle
-//   /project1/particle_field/geo_particles/glsl_sim    -> damped spring toward that target
+//   /project1/particle_field/geo_particles/glsl_sim    -> springStep() in sim.wgsl
 // TouchDesigner runs them as two passes with a Feedback POP in between; here they are
 // fused into one function: compute the target, then move last frame's state toward it.
 //
 // Called from src/wall/particles.js through wgslFn(). The main function must stay FIRST in
 // this file (wgslFn parses the first declaration); helpers and structs follow below.
-// snoise() comes from noise.wgsl (passed as an include).
+// snoise() comes from noise.wgsl, springStep() and the shared helpers from sim.wgsl.
 //
 // Inputs (all in wall meters, wall centred on 0, y up, z = depth toward the camera):
 //   id                 particle index
@@ -22,20 +22,25 @@
 //   turb   = (3D turbulence, depth range (m), free particle fraction, unused)
 //   vol    = (unused, depth fade, camera distance, shading)
 //   sim    = (frame time, response speed, damping, orbit strength)
-//   misc   = (point size (px), edge fray, unused, unused)
+//   phys   = (fluid flow, repulsion, hand wake, time): physics on top of the spring
+//   view   = (camera x, camera y, wall width, wall height), for the density lookups
+//   misc   = (point size (px), edge fray, Material Reveal on 0/1, unused)
 //   stream = (filaments per hand, particles in filaments, filament speed, filament glow)
 //   touchA = touches 0..3, touchB = touches 4..7, one column each: (x, y, strength, radius)
 //   zoneData = small float texture (see zones.js), read with textureLoad:
 //              row 0, x = z: zone z as (x, y, radius, strength)       = uZone in TD
 //              row 1, x = z: (subcategory, age (s), product or -1, 0) = uZoneInfo in TD
 //              row 2, x = g: (first photo id, photo count) of group g = uGroups in TD
+//   hands  = per-frame hand data (network.js), read with textureLoad:
+//              row 2 = hand velocity, rows 3 / 4 = the bridges between two people
 //   photos = 2D texture array, layer = photo id (photos.csv order)
 //   folds  = fold texture from folds.wgsl (r = light, g = height), v up
+//   density = last frame's blurred particle density (compositor.js), for the repulsion
 // Output columns: 0 = (position, size), 1 = (velocity, blobW), 2 = colour, 3 = unused.
 //
 // Left out on purpose (switched off in TouchDesigner, see DESIGN.md "Differences"):
-// the name-label branch (Labelamount = 0) and the photoId / photoUV outputs that only
-// feed that label overlay.
+// the name-label branches (Labelamount = 0, glsl_labels opacity 0) and the photoId /
+// photoUV outputs and probe particles that only feed that label overlay.
 fn particleStep(
 	id: u32,
 	prevP: vec4f,
@@ -48,18 +53,23 @@ fn particleStep(
 	turb: vec4f,
 	vol: vec4f,
 	sim: vec4f,
+	phys: vec4f,
+	view: vec4f,
 	misc: vec4f,
 	stream: vec4f,
 	touchA: mat4x4f,
 	touchB: mat4x4f,
 	zoneData: texture_2d<f32>,
+	hands: texture_2d<f32>,
 	photos: texture_2d_array<f32>,
 	photosSampler: sampler,
 	folds: texture_2d<f32>,
-	foldsSampler: sampler
+	foldsSampler: sampler,
+	density: texture_2d<f32>,
+	densitySampler: sampler
 ) -> mat4x4f {
-	var touches = array<vec4f, 8>(touchA[0], touchA[1], touchA[2], touchA[3],
-	                              touchB[0], touchB[1], touchB[2], touchB[3]);
+	var touches = unpackTouches(touchA, touchB);
+	let revealOn = misc.z > 0.5;
 	let seed = u32(shape.x * 7919.0);
 
 	// ------------------------------------------------------------------
@@ -92,8 +102,17 @@ fn particleStep(
 		// --- point inside one of the forms ---
 		own = i32(min(u32(rnd(id, 2u, seed) * f32(nF)), nF - 1u));
 		let f = forms[own];
-		var lg = gauss2(id, 3u, seed) * SIGMA;
-		let g = length(lg) / SIGMA;                       // distance in sigmas
+		// an irregular cloud, not an ellipse: every form is a loose cluster of 3 to 5 lobes
+		// of different size and spacing (its own silhouette), each drifting on its own
+		let fo = u32(own) * 11u;
+		let nl = 3u + u32(rnd(fo, 30u, seed) * 3.0);
+		let li = min(u32(pow(rnd(id, 31u, seed), 1.3) * f32(nl)), nl - 1u);
+		let ls = mix(0.45, 1.0, rnd(fo + li, 34u, seed));
+		let lo = (vec2f(rnd(fo + li, 32u, seed), rnd(fo + li, 33u, seed)) - 0.5) * vec2f(2.2, 1.3) * select(0.0, 1.0, li > 0u)
+		       + 0.25 * vec2f(sin(t * 0.05 + f32(li) * 2.1 + f32(own)), cos(t * 0.04 + f32(li) * 1.3));
+		let lgl = gauss2(id, 3u, seed) * SIGMA * ls;
+		var lg = lgl + lo * SIGMA;
+		let g = length(lgl) / (SIGMA * ls);               // distance in sigmas from its own lobe
 		// swirl: points circle their form, inner ones a bit faster
 		let sw = t * (0.05 + 0.04 * rnd(id, 9u, seed)) / (0.6 + 0.4 * g);
 		let cs = cos(sw);
@@ -109,6 +128,11 @@ fn particleStep(
 		core = exp(-0.5 * g * g);
 		alpha = mix(0.22, 1.0, sstep(2.3, 0.7, g));
 		edge = max(g - 1.2, 0.0) * dust;
+		// naturally uneven density, like a cloud of dust: denser and thinner patches drift
+		// through every form
+		let patchN = snoise(vec3f(p0 * 0.9 + vec2f(f32(own) * 5.3), t * 0.02))
+		           + 0.5 * snoise(vec3f(p0 * 2.3, t * 0.03 + 7.0));
+		alpha *= mix(0.2, 1.0, smoothstep(-0.6, 0.5, patchN));
 	} else {
 		// --- faint web over the whole wall: ambient currents ---
 		// Bands of particles stream across the wall, horizontal or diagonal, gently curving.
@@ -189,11 +213,11 @@ fn particleStep(
 
 	let fc = forms[chosen];
 	let uv = mirrorUV(0.5 + toLocal(fc, p0) / (2.0 * PHOTO_SPAN));
-	var col = photo(photos, photosSampler, uv, formPid(fc, id, 30u, seed, ctx, zoneData)).rgb;
+	var col = photoCol(photos, photosSampler, uv, formPid(fc, id, 30u, seed, ctx, zoneData));
 	if (alt != chosen) {
 		let fa = forms[alt];
 		let uvA = mirrorUV(0.5 + toLocal(fa, p0) / (2.0 * PHOTO_SPAN));
-		let colA = photo(photos, photosSampler, uvA, formPid(fa, id, 31u, seed, ctx, zoneData)).rgb;
+		let colA = photoCol(photos, photosSampler, uvA, formPid(fa, id, 31u, seed, ctx, zoneData));
 		// light touch: mixing photos greys them
 		col = mix(col, colA, vec3f(0.15 * wAlt / (wts[chosen] + wAlt)));
 	}
@@ -226,7 +250,8 @@ fn particleStep(
 	pos3.x += swz * 0.12;
 	pos3.z += swz * depth;
 
-	var size = uPoint * mix(0.75, 1.15, core);
+	// varied sizes: many small, some large particles -> depth and richness
+	var size = uPoint * mix(0.75, 1.15, core) * mix(0.5, 1.7, pow(rnd(id, 78u, seed), 2.2));
 	var shadeP = pos;      // where the surface light is evaluated
 	var formE = 0.0;       // how much this point belongs to a product shape
 	var streamE = 0.0;     // how much this point travels on a filament
@@ -364,7 +389,12 @@ fn particleStep(
 		let dvec = pos3.xy - T.xy;
 		let dl = length(dvec);
 		// a selection joins: mostly nearby particles, smooth falloff, no boundary
-		let join = 0.02 + 0.75 * exp(-(dl * dl) / (2.2 * R * 2.2 * R));
+		var join = 0.02 + 0.75 * exp(-(dl * dl) / (2.2 * R * 2.2 * R));
+		// Material Reveal on: no formation here, the material is built from its own
+		// particles (reveal.wgsl), sucked in from the web
+		if (revealOn) {
+			join = 0.0;
+		}
 		if (rnd(id, 50u + ku, seed) < join) {
 			let delay = rnd(id, 40u + ku, seed) * 0.5;
 			let e = smoothstep(delay, delay + 0.5, se);
@@ -399,9 +429,50 @@ fn particleStep(
 			size = mix(size, targetSize, e);
 		} else {
 			// the rest of the web makes a little room and dims behind the formation
+			// (with the Reveal only a little calmer, never a dark hole)
 			let fall = exp(-(dl * dl) / (1.6 * R * 1.6 * R)) * se;
 			pos3 = vec3f(pos3.xy + normalize(dvec + 1e-5) * fall * R * 0.06, pos3.z);
-			alpha *= 1.0 - 0.45 * fall;
+			alpha *= 1.0 - select(0.45, 0.3, revealOn) * fall;
+		}
+	}
+
+	// --- people connecting: while two people each hold a material, the particles around
+	// the space between their hands gather into a loose, flowing bridge and light up a
+	// little. It bends and drifts (never a straight line), is made of the particles that
+	// happen to be there, and lets them go again when one of the two leaves. ---
+	var linkGlow = 0.0;
+	for (var k = 0; k < MAX_LINKS; k++) {
+		let ls = textureLoad(hands, vec2i(k, 4), 0).x;
+		if (ls <= 0.001) {
+			continue;
+		}
+		let L4 = textureLoad(hands, vec2i(k, 3), 0);
+		let a = L4.xy;
+		let ab = L4.zw - a;
+		let L = length(ab) + 1e-4;
+		let dir = ab / L;
+		let nrm = vec2f(-dir.y, dir.x);
+		let u = clamp(dot(pos3.xy - a, dir) / L, 0.0, 1.0);
+		let arc = sin(u * 3.14159);
+		let bend = (0.12 + 0.08 * sin(t * 0.17 + f32(k) * 1.9)) * min(L, 3.0);
+		let wav = snoise(vec3f(u * 2.6, f32(k) * 3.1, t * 0.12)) * 0.3;
+		let c = a + ab * u + nrm * arc * (bend + wav);
+		let d = length(pos3.xy - c);
+		let reach = 0.9;
+		if (d < reach * 1.6) {
+			let ku = u32(k);
+			let grow = smoothstep(0.0, 1.0, ls) * smoothstep(0.0, 0.35, min(u, 1.0 - u) + 0.15 * ls);
+			let pull = sstep(reach * 1.6, 0.0, d);
+			let joins = rnd(id, 600u + ku, seed) < 0.8 * grow;
+			// strands of varying thickness, slowly braiding
+			let th = 0.03 + 0.1 * abs(snoise(vec3f(u * 5.0, t * 0.25, f32(k) * 2.0)));
+			let bt = c + nrm * (rnd(id, 610u + ku, seed) - 0.5) * 2.0 * th
+			       + dir * 0.04 * sin(t * 0.6 + rnd(id, 611u + ku, seed) * 6.28);
+			if (joins) {
+				pos3 = vec3f(mix(pos3.xy, bt, vec2f(min(1.0, pull * 1.6) * grow)), mix(pos3.z, 0.0, pull * grow));
+				alpha = mix(alpha, 1.0, pull * grow);
+			}
+			linkGlow = max(linkGlow, pull * grow * select(0.35, 1.0, joins));
 		}
 	}
 
@@ -417,6 +488,8 @@ fn particleStep(
 	let shadeAmt = vol.w * (1.0 - 0.45 * formE) * (1.0 - streamE) * (1.0 - prodE);
 	// crests may brighten a little, never enough to bleach the photo colours
 	col *= mix(1.0, min(fs.r, 1.12), shadeAmt);
+	// the bridge lights up the particles it uses
+	col = mix(col, min(col * 1.8 + 0.3, vec3f(1.0)), vec3f(linkGlow * 0.9));
 	pos3.z += (fs.g - 0.45) * depth * 0.25;   // folds stand out in depth
 	// the sphere sprite darkens every point a little; lift the product shape
 	col *= mix(1.0, 1.18, formE);
@@ -435,84 +508,12 @@ fn particleStep(
 	let targetSz = size;
 	let blobW = select(core, 2.0, streamE > 0.5);   // 2 = filament particle (the sim may snap it)
 
-	// ------------------------------------------------------------------
-	// glsl_sim: a slow, soft, damped spring toward the target
-	// ------------------------------------------------------------------
 	if (wall.z > 0.5) {
 		// (re)start: like the Feedback POP snapshot, every particle starts on its target
 		return mat4x4f(vec4f(tgt, targetSz), vec4f(0.0, 0.0, 0.0, blobW), targetCol, vec4f(0.0));
 	}
-
-	var p = prevP.xyz;
-	var v = prevV.xyz;
-	// explicit Euler steps: a long frame would overshoot the spring, so never step more than 1/30 s
-	let dt = clamp(sim.x, 0.0, 1.0 / 30.0);
-
-	// energy of nearby filter events (trigger -> acceleration -> redistribution ->
-	// formation -> settle): springs get quicker and less damped, so particles
-	// overshoot and swirl before they settle
-	var E = 0.0;
-	for (var z = 0; z < MAX_ZONES; z++) {
-		let Z = zone(zoneData, z);
-		if (Z.w <= 0.001) {
-			continue;
-		}
-		let age = zoneInfo(zoneData, z).y;
-		let en = smoothstep(0.0, 0.6, age) * (1.0 - smoothstep(2.5, 9.0, age)) * Z.w;
-		let d = p.xy - Z.xy;
-		E = max(E, en * exp(-dot(d, d) / (2.5 * Z.z * 2.5 * Z.z)));
-	}
-
-	// natural frequency (rad/s): slow, and every particle a bit different
-	let w = mix(0.8, 2.0, simRnd(id, 1u)) * sim.y * (1.0 + 0.7 * E);
-	let zeta = sim.z * (1.0 - 0.45 * E);
-	var acc = (tgt - p) * (w * w) - v * (2.0 * zeta * w);
-
-	// faint orbit: a soft sideways drift around each hand
-	if (sim.w > 0.0) {
-		for (var k = 0; k < MAX_TOUCHES; k++) {
-			let T = touches[k];
-			if (T.z <= 0.001) {
-				continue;
-			}
-			let d = p.xy - T.xy;
-			let dist = max(length(d), 0.03);
-			let s = T.z * T.z * (3.0 - 2.0 * T.z);
-			let fall = exp(-(dist * dist) / (1.8 * T.w * 1.8 * T.w)) * s;
-			let dir = select(-1.0, 1.0, k % 2 == 0);
-			let side = vec2f(-d.y, d.x) / dist * fall * sim.w * 0.04 * (0.5 + simRnd(id, 2u)) * dir;
-			acc += vec3f(side, 0.0);
-		}
-	}
-
-	// swirling turbulence during an event
-	acc += vec3f(2.0 * E * vec2f(snoise(vec3f(p.xy * 1.8, 0.0)), snoise(vec3f(p.xy * 1.8, 5.0))), 0.0);
-
-	v += acc * dt;
-	p += v * dt;
-
-	// after a reset or a big jump (seed change) snap instead of flying across
-	if (length(tgt - p) > 2.5) {
-		p = tgt;
-		v = vec3f(0.0);
-	}
-	// filament particles that reached the hand restart at the far end of their path:
-	// jump there instead of visibly flying back
-	let onFilament = blobW > 1.5 && prevV.w > 1.5;
-	if (onFilament && length(tgt - p) > 0.45) {
-		p = tgt;
-		v = vec3f(0.0);
-	}
-
-	// colours, alpha and size ease toward their target: small changes follow almost at
-	// once so textures stay sharp; big jumps (new photo, a hand) dissolve slowly
-	let diff = length(targetCol - prevC);
-	let ct = mix(0.06, COLOR_TIME * mix(0.7, 1.3, simRnd(id, 3u)), smoothstep(0.06, 0.35, diff));
-	let kc = 1.0 - exp(-dt / ct);
-	let outCol = mix(prevC, targetCol, vec4f(kc));
-	let outSize = mix(prevP.w, targetSz, kc);
-
-	return mat4x4f(vec4f(p, outSize), vec4f(v, blobW), outCol, vec4f(0.0));
+	return springStep(id, prevP, prevV, prevC, tgt, targetCol, targetSz, blobW,
+	                  sim, phys, view, touches, hands, zoneData, density, densitySampler);
 }
 
 // ---------------------------------------------------------------------------
@@ -523,10 +524,8 @@ const TAU = 6.28318530718;
 const SIGMA = 0.42;        // gaussian spread of a form, in units of its radius
 const PHOTO_SPAN = 0.9;    // the photo covers -0.9..0.9 radius around the centre
 const MAX_FORMS = 8u;
-const MAX_TOUCHES = 8;     // must match touchA + touchB (4 columns each)
-const MAX_ZONES = 6;       // must match MAX_ZONES in src/shared/config.js
 const MAX_GROUPS = 25;     // must match the width of zoneData (zones.js)
-const COLOR_TIME = 0.7;    // seconds for a colour change to settle (avg)
+const MAX_LINKS = 4;       // must match MAX_LINKS in src/wall/links.js
 
 struct Form {
 	c: vec2f,        // centre (m)
@@ -562,15 +561,6 @@ struct Ctx {
 	zoneG: i32,      // that zone's subcategory, -1 = none
 }
 
-// Zone data texture rows (see the header of particleStep).
-fn zone(data: texture_2d<f32>, z: i32) -> vec4f {
-	return textureLoad(data, vec2i(z, 0), 0);
-}
-
-fn zoneInfo(data: texture_2d<f32>, z: i32) -> vec4f {
-	return textureLoad(data, vec2i(z, 1), 0);
-}
-
 // (first photo id, photo count >= 1) of subcategory g
 fn groupRange(data: texture_2d<f32>, g: i32) -> vec2u {
 	let r = textureLoad(data, vec2i(g, 2), 0);
@@ -587,24 +577,9 @@ fn zoneForm(age: f32) -> f32 {
 	return smoothstep(0.3, 4.0, age);
 }
 
-fn hashU(xIn: u32) -> u32 {
-	var x = xIn;
-	x ^= x >> 16u;
-	x *= 0x7feb352du;
-	x ^= x >> 15u;
-	x *= 0x846ca68bu;
-	x ^= x >> 16u;
-	return x;
-}
-
 // Random 0..1 per (element, salt); changes with the Seed parameter (glsl_field).
 fn rnd(i: u32, salt: u32, seed: u32) -> f32 {
 	return f32(hashU((i * 0x9E3779B9u) ^ hashU(salt + seed * 0x85EBCA6Bu))) / 4294967295.0;
-}
-
-// Random 0..1 per (element, salt) without seed (glsl_sim).
-fn simRnd(i: u32, salt: u32) -> f32 {
-	return f32(hashU((i * 0x9E3779B9u) ^ hashU(salt))) / 4294967295.0;
 }
 
 // Two independent gaussian numbers (Box-Muller).
@@ -634,13 +609,36 @@ fn photo(tex: texture_2d_array<f32>, smp: sampler, uv: vec2f, pid: f32) -> vec4f
 	return textureSampleLevel(tex, smp, vec2f(uv.x, 1.0 - uv.y), i32(pid + 0.5), 0.0);
 }
 
+// Photo colour for the web. Many product photos sit on a white studio background: those
+// flat white areas read as dull, empty patches on the wall. Where the photo is near-white
+// and colourless, read closer to the photo's centre (where the product is) instead; if it
+// is still white there, keep it but much dimmer, so the wall stays rich in colour.
+fn photoCol(tex: texture_2d_array<f32>, smp: sampler, uvIn: vec2f, pid: f32) -> vec3f {
+	var uv = uvIn;
+	var c = photo(tex, smp, uv, pid).rgb;
+	for (var k = 0; k < 2; k++) {
+		if (!isBlank(c)) {
+			return c;
+		}
+		uv = 0.5 + (uv - 0.5) * 0.5;
+		c = photo(tex, smp, uv, pid).rgb;
+	}
+	return select(c, c * 0.45, isBlank(c));
+}
+
+// near-white and colourless (studio background)
+fn isBlank(c: vec3f) -> bool {
+	let mx = max(c.r, max(c.g, c.b));
+	return mx >= 0.86 && mx - min(c.r, min(c.g, c.b)) <= 0.09;
+}
+
 // Form k of n at time t: spread along the wall so together they cover it and overlap,
 // each drifting on its own slow path and cycling photos.
 fn makeForm(k: u32, n: u32, nPhotos: u32, t: f32, wall: vec2f, blob: vec4f, flow: vec4f, turb: vec4f, seed: u32) -> Form {
 	var f: Form;
 	let slot = (f32(k) + 0.5) / f32(n) - 0.5;
 	let jx = (rnd(k, 12u, seed) - 0.5) * 0.5 / f32(n);
-	let base = vec2f((slot + jx) * wall.x, (rnd(k, 13u, seed) - 0.5) * wall.y * 0.45);
+	let base = vec2f((slot + jx) * wall.x, (rnd(k, 13u, seed) - 0.5) * wall.y * 0.7);
 	let freq = mix(vec2f(0.07), vec2f(0.15), vec2f(rnd(k, 20u, seed), rnd(k, 21u, seed)));
 	let ph = vec2f(rnd(k, 22u, seed), rnd(k, 23u, seed)) * TAU;
 	f.c = base + flow.y * vec2f(sin(t * freq.x + ph.x), 0.6 * sin(t * freq.y + ph.y));
@@ -813,7 +811,7 @@ fn productPoint(id: u32, z: i32, Z: vec4f, t: f32, fray: f32, tv: vec3f, seed: u
 	return o;
 }
 
-// One particle on a magnetic filament flowing into hand T (form f is under the hand).
+// One particle on a magnetic filament flowing out of hand T (form f is under the hand).
 // Filaments come from one to three dominant directions, led by the field's own flow at the
 // hand and by the material the hand pulls in; most follow the main direction. Each path is a
 // curved (quadratic Bezier) strand from a start point in the field to the hand.
@@ -854,7 +852,8 @@ fn filamentPoint(id: u32, ku: u32, T: vec4f, f: Form, tpid: f32, t: f32, depth: 
 	let Cc = mix(S, T.xy, vec2f(0.5)) + fperp * bend;
 	// position along the path: 0 = start in the field, 1 = at the hand; particles speed up
 	// a little as they get closer
-	o.u = fract(rnd(id, 208u + ku, seed) + t * stream.z * mix(0.8, 1.2, rnd(fk2, 209u, seed)));
+	// flowing OUT of the hand: the touch is the source of the energy
+	o.u = 1.0 - fract(rnd(id, 208u + ku, seed) + t * stream.z * mix(0.8, 1.2, rnd(fk2, 209u, seed)));
 	o.ue = pow(o.u, 1.35);
 	let ue = o.ue;
 	var B = (1.0 - ue) * (1.0 - ue) * S + 2.0 * (1.0 - ue) * ue * Cc + ue * ue * T.xy;
