@@ -112,10 +112,13 @@ test('the invite touch is weak, does not count as touching, and a real touch tak
 	const [slot] = live(run(1.1));
 	assert.ok(Math.abs(slot.s - 0.3) < 1e-9, `capped at the invite's strength, got ${slot.s}`);
 	assert.equal(touch.touching, false);
+	assert.equal(slot.invite, true, 'marked, so it gets no material (network.js)');
 	pointer('pointerdown', 1, 400, 125); // on the invite's spot: same slot, full strength
 	assert.equal(touch.touching, false, 'updated on the next frame');
 	touch.setInvite(null);
-	assert.equal(live(run(1.1))[0].s, 1);
+	const [hand] = live(run(1.1));
+	assert.equal(hand.s, 1);
+	assert.equal(hand.invite, false);
 	assert.equal(touch.touching, true);
 });
 
@@ -141,4 +144,22 @@ test('the call to touch waits inviteAfter seconds, then 5 s left, 5 s gone, 5 s 
 	assert.equal(step(14), null, 'and it waits the full spell again');
 	invite.reset();
 	assert.equal(el.style.opacity, '0');
+});
+
+test('a moving hand gets a smoothed velocity (hand wake), a released slot none', () => {
+	const { pointer, run } = setup();
+	pointer('pointerdown', 1, 300, 125);
+	run(1);
+	// move 1 m to the right over 1 s in 60 steps of 1 cm (1 px = 1 cm)
+	let slots;
+	for (let i = 1; i <= 60; i++) {
+		pointer('pointermove', 1, 300 + i * (100 / 60), 125);
+		slots = run(1 / 60);
+	}
+	const [slot] = live(slots);
+	assert.ok(Math.abs(slot.vx - 1) < 0.05, `vx ~ 1 m/s, got ${slot.vx}`);
+	assert.ok(Math.abs(slot.vy) < 1e-6);
+	pointer('pointerup', 1);
+	const after = run(3);
+	assert.ok(after.every((s) => s.vx === 0 && s.vy === 0));
 });

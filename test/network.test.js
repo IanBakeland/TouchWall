@@ -1,0 +1,132 @@
+// Checks for the per-frame hand logic of the v28 particle system (src/wall/materials.js,
+// links.js, words.js): which material a hand shows, the bridges between people and the
+// floating innovation words. Plain logic, runs in Node (npm test).
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+import { parseConcepts, parseLibrary } from '../src/shared/library.js';
+import { field, connect, concepts as conceptCfg, reveal as revealCfg } from '../src/shared/config.js';
+import { createMaterials, hashU, nearestPid } from '../src/wall/materials.js';
+import { createLinks, MAX_LINKS } from '../src/wall/links.js';
+import { createWords, MAX_WORDS } from '../src/wall/words.js';
+
+const read = (f) => readFileSync(new URL(`../public/photos/${f}`, import.meta.url), 'utf8');
+const library = parseLibrary(read('photos.csv'), read('groups.csv'));
+const concepts = parseConcepts(read('concepts.csv'));
+const wall = { x: 6, y: 2.5 };
+const ctx = { field, wall, time: 100, library };
+const hand = (x, y, s = 1) => ({ x, y, s });
+const none = () => hand(0, 0, 0);
+
+test('hashU matches the WGSL / GLSL integer hash', () => {
+	// reference value from _hashU() in script_reveal (Python, TouchDesigner)
+	assert.equal(hashU(0), 0);
+	assert.equal(hashU(1), 1753845952);
+	assert.equal(hashU(0xffffffff), hashU(-1));
+});
+
+test('concepts.csv: one innovation per photo, with groups and keywords', () => {
+	assert.equal(concepts.length, library.photos.length);
+	concepts.forEach((c, i) => assert.equal(c.id, i));
+	assert.ok(concepts[0].groups.has('Ceilings'));
+	assert.ok(concepts[0].keys.includes('CEILING'));
+});
+
+test('nearestPid gives a valid photo and skips materials another hand shows', () => {
+	const pid = nearestPid(0, 0, new Set(), ctx);
+	assert.ok(pid >= 0 && pid < library.photos.length);
+	const other = nearestPid(0, 0, new Set([pid]), ctx);
+	assert.notEqual(other, pid);
+	// every photo taken: still a valid id
+	const all = new Set(library.photos.map((p) => p.id));
+	assert.ok(nearestPid(0, 0, all, ctx) >= 0);
+});
+
+test('a hand locks its material until it has been gone for Release Time', () => {
+	const update = createMaterials(2);
+	let n = 0;
+	const choose = () => n++;
+	let out = update([hand(1, 0, 0.1), none()], 0, 4, choose);
+	assert.equal(out[0].pid, 0);
+	assert.equal(out[1].pid, -1);
+	out = update([hand(1.2, 0, 0.5), none()], 1, 4, choose);
+	assert.equal(out[0].pid, 0, 'the same material while the hand stays');
+	assert.equal(out[0].age, 1);
+	assert.equal(out[0].rel, 0);
+	out = update([hand(1.2, 0, 0.2), none()], 2, 4, choose); // fading: the hand left
+	assert.equal(out[0].pid, 0);
+	out = update([hand(1.2, 0, 0), none()], 5, 4, choose);
+	assert.equal(out[0].rel, 3, 'seconds since the hand left');
+	out = update([hand(1.2, 0, 0), none()], 6.5, 4, choose);
+	assert.equal(out[0].pid, -1, 'flowed back: the slot is free again');
+});
+
+const held = (x, pid) => ({ x, y: 0, s: 1, pid, age: 5, rel: 0 });
+
+test('two holding hands closer than Connect Distance grow a link, which fades when one leaves', () => {
+	const update = createLinks();
+	let links;
+	for (let i = 0; i < 60; i++) links = update(1 / 30, [held(2, 7), held(-1, 3)], connect);
+	const live = links.filter((L) => L.str > 0);
+	assert.equal(live.length, 1);
+	assert.deepEqual(live[0].pos, [-1, 0, 2, 0], 'left hand first');
+	assert.ok(Math.abs(live[0].str - 2 / connect.grow) < 1e-9);
+	for (let i = 0; i < 30 * connect.fade + 2; i++) links = update(1 / 30, [held(2, 7), { ...held(-1, 3), rel: 1 }], connect);
+	assert.ok(links.every((L) => L.str === 0));
+	assert.equal(links.length, MAX_LINKS);
+});
+
+test('far-apart hands and Connect off make no link', () => {
+	const update = createLinks();
+	assert.ok(update(1, [held(-3, 1), held(5, 2)], connect).every((L) => L.str === 0));
+	assert.ok(update(1, [held(0, 1), held(1, 2)], { ...connect, on: false }).every((L) => L.str === 0));
+});
+
+// a repeatable random generator for the word placement
+const seeded = (s = 1) => () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
+const cfg = { concepts: conceptCfg, reveal: revealCfg };
+
+test('a held material brings up its own name and two related innovations', () => {
+	const words = createWords({ concepts, photos: library.photos, random: seeded() });
+	let out;
+	for (let i = 0; i < 300; i++) out = words.update(1 / 30, i / 30, [held(0, 5)], wall, cfg);
+	const on = out.filter((w) => w.str > 0);
+	assert.equal(out.length, MAX_WORDS);
+	const own = on.find((w) => w.concept === 5);
+	assert.ok(own, 'the own name');
+	assert.equal(own.l2, -2);
+	const related = on.filter((w) => w.concept !== 5);
+	assert.equal(related.length, 2);
+	// related = same group or shared title words, never the material itself
+	const group = library.photos[5].group;
+	assert.ok(related.every((w) => concepts[w.concept].groups.has(group) || concepts[w.concept].keys.length));
+});
+
+test('touching a visible word forms that innovation; if it is shown, a close relative', () => {
+	const words = createWords({ concepts, photos: library.photos, random: seeded(3) });
+	let out;
+	for (let i = 0; i < 300; i++) out = words.update(1 / 30, i / 30, [held(0, 5)], wall, cfg);
+	const w = out.find((v) => v.str > 0.5 && v.l2 !== -2);
+	// sample the word where the shader draws it: try points around its centre
+	let cid = -1;
+	for (let dx = -1.5; dx <= 1.5 && cid < 0; dx += 0.1) cid = words.hitConcept(w.x + dx, w.y - 0.1, conceptCfg.textHeight);
+	assert.equal(cid, w.concept);
+	assert.equal(words.bestMaterial(cid, new Set()), cid);
+	const alt = words.bestMaterial(cid, new Set([cid]));
+	assert.notEqual(alt, cid);
+	assert.equal(words.hitConcept(10, 10, conceptCfg.textHeight), -1, 'nothing there');
+});
+
+test('with nobody at the wall an ambient word comes and goes', () => {
+	const words = createWords({ concepts, photos: library.photos, random: seeded(7) });
+	let seen = false;
+	let out;
+	for (let i = 0; i < 30 * 40; i++) {
+		out = words.update(1 / 30, i / 30, [], wall, cfg);
+		if (out.some((w) => w.str > 0.5 && w.l1 === -1)) seen = true;
+	}
+	assert.ok(seen);
+	assert.ok(out.filter((w) => w.str > 0).length <= 2, 'at most two at once');
+});
