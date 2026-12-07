@@ -23,7 +23,8 @@ RPLIDAR C1 ─USB─► bridge/lidar.js ─► bridge/server.js (inside the Vite
     src/lidar/pipeline.js   detect.js → tracker.js → calibrator → [{ id, x, y }] in 0..1
   src/wall/main.js        flow: setup → calibrate → verify → live; passes touches on
     src/wall/touch.js       setLidar(): 0..1 → wall metres → slots {x, y, s, r, vx, vy} (TD logic)
-      src/wall/network.js     materials.js + links.js + words.js → hand data texture (8 × 8)
+      src/wall/network.js     touches + phone products → 4 reveal hands (assignColumns) →
+                              materials.js + links.js + words.js → hand data texture (8 × 8)
       src/wall/particles.js   web          → shaders/particles.wgsl ┐ all three: touchA/touchB
       src/wall/reveal.js      materials    → shaders/reveal.wgsl    ├ uniforms, hand data,
       src/wall/concepts.js    words        → shaders/concepts.wgsl  ┘ physics in sim.wgsl

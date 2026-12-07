@@ -75,7 +75,8 @@ Which material, which words and which bridges is decided on the CPU each frame
 (`materials.js`, `words.js`, `links.js`) and sent to the GPU as one small float texture
 (`network.js`). `compositor.js` lays the three layers over each other with a dark backing
 behind each material, a halo behind words, and bloom. A hand that lands on a floating word
-gets a material of that innovation.
+gets a material of that innovation. A product picked on a phone forms exactly that product
+at the phone's zone, as if a hand touched there; touches and phones share 4 material places.
 
 The panel (**H**) has the v28 controls under *Physics*, *Material Reveal*, *Connect*,
 *Innovation* and *Colour → Bloom*. Where this port differs from the TouchDesigner file,
@@ -459,7 +460,8 @@ docs/              screenshots, mounting diagram
   a touch.
 - The calibration assumes the lidar and projector stay put.
 - Up to **8 simultaneous touches** reach the particles (`MAX_TOUCHES` in the shader); extra
-  touches are ignored. Bridges: at most 4, innovation words: at most 6 at once.
+  touches are ignored. Materials: at most 4 at once (touches and phone products together;
+  a 5th only moves the web), bridges: at most 4, innovation words: at most 6.
 
 **Edges in the scan plane** (the end of a wall panel, a door frame): the rays land a little
 differently every revolution, so a ray can catch an edge from a degree that only saw the room

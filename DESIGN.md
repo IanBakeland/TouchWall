@@ -133,6 +133,7 @@ feel:
 | Hand rests | The web gathers around it with filaments flowing out of the hand; the nearest product streams in as a sharp cut-out (its name now and then), and its innovation words appear around it | v28's reveal and concepts |
 | Hand on a floating word | That innovation is chosen: the hand shows one of its materials | script_reveal + script_concepts |
 | Two hands near each other | A bright bridge of particles joins them; more related words appear | script_connect |
+| A phone picks a product | That exact product forms as a material at the phone's zone, with its words, like a touch there | §12 *Added* |
 | Hand moves | The formation follows with a 0.25 s soft delay (`followLag`) | Smooths sensor jitter (±4 mm) without feeling slow |
 | Fast swipe | The formation trails behind and catches up | The tracker keeps the touch up to 8 m/s |
 | Hand briefly hidden (another hand in front) | Nothing changes for 0.2 s | Dropout hold in the tracker |
@@ -205,8 +206,9 @@ differences; add to this list when you add one.
 
 **Left out**
 
-- `phone_link` (a WebSocket to a `/live` page that does not exist, broadcast waves, forced
-  photo ids). Phones keep TouchWall's own zone system (§6).
+- `phone_link` (a WebSocket to a `/live` page that does not exist, broadcast waves). Phones
+  keep TouchWall's own zone system (§6). Its *forced photo id* idea is kept: a product picked
+  on a phone is a hand at its zone that forms exactly that product (see *Added*).
 - The presence / call-to-action text (`glsl_cta`, the "caught" text). TouchWall has its own
   call to touch (the dot hand, README §1).
 - `glsl_labels` (opacity 0 in the TD file) and the label branches of the particle shaders.
@@ -234,6 +236,12 @@ differences; add to this list when you add one.
   running invisibly.
 
 **Added**
+
+- A product picked on a phone forms exactly that product as a material reveal at its zone,
+  with its words, as if a hand touched there. Touches and phones share the reveal's 4 hand
+  places; a place stays reserved until its material has flowed back, and a 5th gets none
+  (as a 5th hand in TD). Picking another product lets the old one flow back and forms the
+  new one.
 
 - The call to touch (dot hand) is not a hand for v28: it pulls the web a little but gets no
   material, no words and no bridges.
