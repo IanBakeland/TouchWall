@@ -89,8 +89,10 @@ fn springStep(
 		if (Z.w <= 0.001) {
 			continue;
 		}
-		let age = zoneInfo(zoneData, z).y;
-		let en = smoothstep(0.0, 0.6, age) * (1.0 - smoothstep(2.5, 9.0, age)) * Z.w;
+		let info = zoneInfo(zoneData, z);
+		let age = info.y;
+		// info.w = energy scale: 1 for a subcategory, Product Energy for a product (zones.js)
+		let en = smoothstep(0.0, 0.6, age) * (1.0 - smoothstep(2.5, 9.0, age)) * Z.w * info.w;
 		let d = p.xy - Z.xy;
 		E = max(E, en * exp(-dot(d, d) / (2.5 * Z.z * 2.5 * Z.z)));
 	}

@@ -29,7 +29,8 @@
 //   touchA = touches 0..3, touchB = touches 4..7, one column each: (x, y, strength, radius)
 //   zoneData = small float texture (see zones.js), read with textureLoad:
 //              row 0, x = z: zone z as (x, y, radius, strength)       = uZone in TD
-//              row 1, x = z: (subcategory, age (s), product or -1, 0) = uZoneInfo in TD
+//              row 1, x = z: (subcategory, age (s), product or -1, energy scale) = uZoneInfo
+//              in TD + the energy scale (zones.js: calmer for a product, as for a touch)
 //              row 2, x = g: (first photo id, photo count) of group g = uGroups in TD
 //   hands  = per-frame hand data (network.js), read with textureLoad:
 //              row 2 = hand velocity, rows 3 / 4 = the bridges between two people
@@ -270,7 +271,7 @@ fn particleStep(
 		let zu = u32(z);
 		let dz = pos3.xy - Z.xy;
 		let dl = length(dz);
-		let en = zoneEnergy(age) * Z.w;
+		let en = zoneEnergy(age) * Z.w * info.w;
 		let fall3 = exp(-(dl * dl) / (3.0 * R * 3.0 * R));
 		// energy wave: a ring of motion travelling outward, plus livelier turbulence
 		// ((dl - age * 1.1) / 0.3 squared by hand: WGSL pow() is undefined for x < 0)

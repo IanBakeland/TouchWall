@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createZones } from '../src/wall/zones.js';
 
 const groups = [{ start: 0, count: 10 }, { start: 10, count: 10 }];
-const cfg = { radius: 0.9, fade: 1, productHold: 7, testGroup: -1, testSlot: 2 };
+const cfg = { radius: 0.9, fade: 1, productHold: 7, productEnergy: 0, testGroup: -1, testSlot: 2 };
 
 // run the zones from `from` to `to` seconds at 60 fps, return the slots
 function run(zones, from, to) {
@@ -35,4 +35,15 @@ test('a subcategory without a product stays; productHold 0 keeps products too', 
 	const [cat, prod] = run(zones, 0, 20);
 	assert.ok(cat.s > 0.99);
 	assert.ok(prod.s > 0.99);
+});
+
+test('a product forms without the energy wave (Product Energy), a subcategory keeps it', () => {
+	const zones = createZones(groups, { ...cfg, productEnergy: 0.25 });
+	zones.setAssignments([{ sid: 'a', group: 1, product: -1 }, { sid: 'b', group: 0, product: 2 }]);
+	run(zones, 0, 1);
+	const data = zones.texture.image.data;
+	const width = zones.texture.image.width;
+	const energy = (z) => data[(width + z) * 4 + 3]; // row 1, .w
+	assert.equal(energy(0), 1);
+	assert.equal(energy(1), 0.25);
 });

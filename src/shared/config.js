@@ -138,6 +138,8 @@ export const view = {
 export const zones = {
 	radius: 0.9,           // Zoneradius     zone radius (m)
 	fade: 2.5,             // Zonefade       seconds for a zone to fade in / out
+	productEnergy: 0,      // (not in TD)    energy wave of a product pick, 0..1 (1 = TD's burst;
+	                       // 0 = calm, like a touch)
 	productHold: 7,        // (not in TD)    a product picked on a phone stays this long, then
 	                       // flows back like a hand letting go (s, 0 = until the phone changes it)
 	timeout: 90,           // Timeout        a phone that stays quiet this long loses its zone (s)

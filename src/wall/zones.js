@@ -10,7 +10,8 @@
 //
 // The shader gets everything through one small float texture (zoneData):
 //   row 0: zone z = (x, y, radius, strength)           TouchDesigner uZone
-//   row 1: zone z = (subcategory, age (s), product, 0)  TouchDesigner uZoneInfo
+//   row 1: zone z = (subcategory, age (s), product, energy scale)  TouchDesigner uZoneInfo,
+//          + how strong the filter event's energy wave is (cfg.productEnergy for a product)
 //   row 2: group g = (first photo id, photo count)     TouchDesigner uGroups
 // A texture instead of uniforms because WGSL functions called through wgslFn() take
 // plain parameters, and 6 + 6 + 25 vectors would need many separate uniforms.
@@ -129,6 +130,9 @@ export function createZones(groups, cfg) {
 				data[info] = sl.group;
 				data[info + 1] = sl.age;
 				data[info + 2] = want ? sl.product : -1;
+				// a product forms calmly, like a touch (its material comes from the reveal);
+				// a subcategory keeps TD's energy wave
+				data[info + 3] = sl.product >= 0 ? cfg.productEnergy : 1;
 			});
 			texture.needsUpdate = true;
 			return slots;
