@@ -33,16 +33,59 @@ const smooth = (a, b, x) => {
 
 const TAU = 6.28318530718;
 
-// Photo shown by the particle form nearest to (x, y), skipping materials that another hand
-// already shows (exclude). field = config.field, wall = visible wall {x, y} (m),
-// time = flow time, library = { photos, groups }.
-export function nearestPid(x, y, exclude, { field, wall, time: t, library }) {
+// The material a hand gets at (x, y), skipping materials that another hand already shows
+// (exclude). Several forms overlap everywhere: the nearest one may show only its dimmed
+// studio background right there while the colour you actually see comes from another, so
+// every form is scored by its weight at that point (as in particles.wgsl) times how bright
+// the colour is that it shows there. And the spot may be an orange corner of a product that
+// is white overall: so the material is the product whose own colour (the cut-out, on the
+// thumbnails) is closest to the colour you see, preferring the photos at that spot.
+// field = config.field, wall = visible wall {x, y} (m), time = flow time,
+// library = { photos, groups }, look = { photos, cuts, size } thumbnails from photos.js
+// (optional: without them the nearest form wins).
+export function nearestPid(x, y, exclude, ctx) {
+	const found = formsAt(x, y, ctx).sort((p, q) => q.score - p.score || p.pid - q.pid);
+	if (ctx.look) {
+		const seen = found[0].colour;
+		const here = new Map();
+		for (const f of found) here.set(f.pid, Math.max(here.get(f.pid) ?? 0, f.w));
+		let best = -1;
+		let bestCost = Infinity;
+		productColours(ctx.look, ctx.library.photos.length).forEach((c, pid) => {
+			if (exclude.has(pid)) return;
+			const cost = colourDistance(c, seen) - HERE_BONUS * (here.get(pid) ?? 0);
+			if (cost < bestCost) [best, bestCost] = [pid, cost];
+		});
+		if (best >= 0) return best;
+	}
+	// a material that no other hand shows right now: the most visible form first
+	const free = found.find((f) => !exclude.has(f.pid));
+	if (free) return free.pid;
+	// all taken: a neighbour from the same group as the most visible form
+	const pid = found[0].pid;
+	const g = ctx.library.groups[ctx.library.photos[pid].groupId];
+	const count = Math.max(g.count, 1);
+	for (let s = 1; s < count; s++) {
+		const cand = g.start + ((pid - g.start + s) % count);
+		if (!exclude.has(cand)) return cand;
+	}
+	return pid;
+}
+
+const SIGMA = 0.42;      // particles.wgsl
+const PHOTO_SPAN = 0.9;  // particles.wgsl
+
+// Every photo the forms show at (x, y): { pid, w (its form's weight there, 0..1, times its
+// share of the form while the form crossfades to its next photo), colour (0..1 rgb it shows
+// there), score (w x brightness) }. Mirrors makeForm(), formPid(), the form weights and
+// photoCol() of particles.wgsl.
+export function formsAt(x, y, { field, wall, time: t, library, look }) {
 	const seedU = Math.floor(field.seed * 7919) >>> 0;
 	const n = Math.max(1, Math.min(8, Math.floor(field.blobs)));
 	const nPhotos = Math.max(library.photos.length, 1);
 	const cycle = Math.max(field.imageCycle, 1);
 	const offs = hashU(seedU + 3) % nPhotos;
-	const found = [];
+	const forms = [];
 	for (let k = 0; k < n; k++) {
 		// must match makeForm() in particles.wgsl
 		const slot = (k + 0.5) / n - 0.5;
@@ -66,23 +109,88 @@ export function nearestPid(x, y, exclude, { field, wall, time: t, library }) {
 		const ly = (-Math.sin(a) * vx + Math.cos(a) * vy) / (sty * r);
 		const cyc = t / cycle + rnd(k, 25, seedU);
 		const step = Math.floor(cyc);
-		const next = smooth(0.55, 1, cyc - step) > 0.5 ? 1 : 0;
-		found.push({ d: lx * lx + ly * ly, pid: (k * 7 + offs + (step + next) * 3) % nPhotos });
+		// crossfade: this share of the form's particles already shows the next photo, in
+		// regions that drift with a noise field (formPid()), so count both photos by share
+		const next = smooth(0.55, 1, cyc - step);
+		const d = (lx * lx + ly * ly) / (SIGMA * SIGMA);
+		for (const [s, share] of [[step, 1 - next], [step + 1, next]]) {
+			if (share > 0) forms.push({ pid: (k * 7 + offs + s * 3) % nPhotos, share, d, lx, ly });
+		}
 	}
-	found.sort((p, q) => p.d - q.d || p.pid - q.pid);
-	// a material that no other hand shows right now: nearest form first
-	const free = found.find((f) => !exclude.has(f.pid));
-	if (free) return free.pid;
-	// all taken: a neighbour from the same group as the nearest form
-	const pid = found[0].pid;
-	const g = library.groups[library.photos[pid].groupId];
-	const count = Math.max(g.count, 1);
-	for (let s = 1; s < count; s++) {
-		const cand = g.start + ((pid - g.start + s) % count);
-		if (!exclude.has(cand)) return cand;
-	}
-	return pid;
+	const dMin = Math.min(...forms.map((f) => f.d));
+	return forms.map(({ pid, share, d, lx, ly }) => {
+		const w = Math.exp(-0.5 * (d - dMin)) * share;
+		const colour = look ? shownColour(look, pid, lx, ly, field.photoBackground ?? 1) : [1, 1, 1];
+		return { pid, w, colour, score: w * Math.max(...colour) };
+	});
 }
+
+const HERE_BONUS = 0.12; // how much closer in colour another product must be to beat one at the spot
+
+// Hue and saturation (the colour scaled to its brightest channel) count fully, brightness a
+// little: a dimmed orange is still orange.
+function colourDistance(a, b) {
+	const ma = Math.max(...a, 1e-3);
+	const mb = Math.max(...b, 1e-3);
+	const hue = Math.hypot(a[0] / ma - b[0] / mb, a[1] / ma - b[1] / mb, a[2] / ma - b[2] / mb);
+	return hue + 0.3 * Math.abs(ma - mb);
+}
+
+// Average colour of every product: its photo under the cut-out (alpha-weighted), or the
+// whole photo without its studio background when there is no cut-out. Computed once per
+// look and kept on it.
+function productColours(look, n) {
+	if (look.colours) return look.colours;
+	const px = look.size * look.size;
+	look.colours = Array.from({ length: n }, (_, pid) => {
+		const sum = [0, 0, 0, 0];
+		const rest = [0, 0, 0, 0];
+		for (let j = pid * px * 4; j < (pid + 1) * px * 4; j += 4) {
+			const c = [look.photos[j] / 255, look.photos[j + 1] / 255, look.photos[j + 2] / 255];
+			const a = look.cuts[j + 3] / 255;
+			for (let k = 0; k < 3; k++) sum[k] += c[k] * a;
+			sum[3] += a;
+			if (!isBlank(c)) {
+				for (let k = 0; k < 3; k++) rest[k] += c[k];
+				rest[3]++;
+			}
+		}
+		const [r, g, b, w] = sum[3] > px * 0.02 ? sum : rest[3] ? rest : [1, 1, 1, 1];
+		return [r / w, g / w, b / w];
+	});
+	return look.colours;
+}
+
+// photoCol() of particles.wgsl on the thumbnails: the photo across the form (mirrored
+// beyond its edge), white studio background looked past towards the centre and dimmed, the
+// background next to the product dimmed to `bg` (cut-out alpha).
+function shownColour(look, pid, lx, ly, bg) {
+	const mirror = (u) => 1 - Math.abs(1 - (((u % 2) + 2) % 2));
+	let u = mirror(0.5 + lx / (2 * PHOTO_SPAN));
+	let v = mirror(0.5 + ly / (2 * PHOTO_SPAN));
+	let c = texel(look, look.photos, pid, u, v);
+	for (let k = 0; k < 2 && isBlank(c); k++) {
+		u = 0.5 + (u - 0.5) * 0.5;
+		v = 0.5 + (v - 0.5) * 0.5;
+		c = texel(look, look.photos, pid, u, v);
+	}
+	const alpha = texel(look, look.cuts, pid, u, v)[3];
+	const dim = (isBlank(c) ? 0.45 : 1) * (bg + (1 - bg) * alpha);
+	return c.slice(0, 3).map((ch) => ch * dim);
+}
+
+// pixel of thumbnail `layer` at (u, v), v up (as photo() in particles.wgsl), 0..1 rgba
+function texel({ size }, thumbs, layer, u, v) {
+	const tx = Math.min(Math.floor(u * size), size - 1);
+	const ty = Math.min(Math.floor((1 - v) * size), size - 1);
+	const j = ((layer * size + ty) * size + tx) * 4;
+	return [thumbs[j] / 255, thumbs[j + 1] / 255, thumbs[j + 2] / 255, thumbs[j + 3] / 255];
+}
+
+const isBlank = (c) => {
+	const mx = Math.max(c[0], c[1], c[2]);
+	return mx >= 0.86 && mx - Math.min(c[0], c[1], c[2]) <= 0.09;
+};
 
 // The material reveal has a few hand columns (MAX_HANDS in shaders/reveal.wgsl). Every
 // source that wants a material (a touch slot, a phone's product) gets one and keeps it while

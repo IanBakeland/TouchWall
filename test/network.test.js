@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 
 import { parseConcepts, parseLibrary } from '../src/shared/library.js';
 import { field, connect, concepts as conceptCfg, reveal as revealCfg } from '../src/shared/config.js';
-import { assignColumns, createMaterials, hashU, nearestPid } from '../src/wall/materials.js';
+import { assignColumns, createMaterials, formsAt, hashU, nearestPid } from '../src/wall/materials.js';
 import { createLinks, MAX_LINKS } from '../src/wall/links.js';
 import { createWords, MAX_WORDS } from '../src/wall/words.js';
 import { createNetwork } from '../src/wall/network.js';
@@ -191,6 +191,38 @@ test('stretchContrast spreads a white product over the full range, keeps the bac
 		`a photo that already uses the full range hardly changes (${before[k]} -> ${v})`));
 });
 
+test('a touch gets the material whose colour is visible there, not just the nearest form', () => {
+	// a spot where two forms overlap about equally
+	let at = null;
+	for (let x = -3; x <= 3 && !at; x += 0.05) {
+		const ws = formsAt(x, 0, ctx).sort((p, q) => q.w - p.w);
+		if (ws[1].w > 0.5 && ws[0].pid !== ws[1].pid) at = { x, near: ws[0].pid, other: ws[1].pid };
+	}
+	assert.ok(at, 'two overlapping forms somewhere on the wall');
+	// thumbnails: the nearest form's photo is white studio background only, the other orange
+	const size = 4;
+	const n = library.photos.length;
+	const photos = new Uint8Array(n * size * size * 4).fill(250);
+	const cuts = new Uint8Array(n * size * size * 4); // no product anywhere ...
+	const layer = (pid) => [pid * size * size * 4, (pid + 1) * size * size * 4];
+	for (let j = layer(at.other)[0]; j < layer(at.other)[1]; j += 4) {
+		photos.set([240, 120, 30, 255], j);
+		cuts.set([240, 120, 30, 255], j); // ... except the orange product
+	}
+	// one more orange product, somewhere else in the library
+	const elsewhere = [...Array(n).keys()].find((pid) => pid !== at.near && pid !== at.other
+		&& formsAt(at.x, 0, ctx).every((f) => f.pid !== pid));
+	for (let j = layer(elsewhere)[0]; j < layer(elsewhere)[1]; j += 4) {
+		photos.set([230, 110, 20, 255], j);
+		cuts.set([230, 110, 20, 255], j);
+	}
+	const look = { photos, cuts, size };
+	assert.equal(nearestPid(at.x, 0, new Set(), ctx), at.near, 'by distance alone: the white one');
+	assert.equal(nearestPid(at.x, 0, new Set(), { ...ctx, look }), at.other, 'what you see: the orange one');
+	assert.equal(nearestPid(at.x, 0, new Set([at.other]), { ...ctx, look }), elsewhere,
+		'that one is taken: another orange product, not a white one');
+});
+
 test('a word writes in, and when its material goes it slides away as far as it was written', () => {
 	const words = createWords({ concepts, photos: library.photos, random: seeded(5) });
 	let out;
@@ -207,4 +239,17 @@ test('a word writes in, and when its material goes it slides away as far as it w
 	assert.ok(steps.every((w, k) => k === 0 || w.leave >= steps[k - 1].leave), 'it only moves away');
 	assert.equal(out[own].str, 0, 'gone');
 	assert.equal(words.hitConcept(steps[5].x, steps[5].y, conceptCfg.textHeight), -1, 'a leaving word cannot be touched');
+});
+
+test('while a form crossfades to its next photo, both photos count by their share', () => {
+	let mixed = null;
+	for (let t = 0; t < 30 && !mixed; t += 0.25) {
+		const fs = formsAt(0, 0, { ...ctx, time: t });
+		if (fs.length > Math.floor(field.blobs)) mixed = fs;
+	}
+	assert.ok(mixed, 'some form is crossfading at some moment');
+	assert.ok(mixed.every((f) => f.w > 0 && f.w <= 1));
+	const total = mixed.reduce((sum, f) => sum + f.w, 0);
+	const plain = formsAt(0, 0, { ...ctx, time: 0.001 });
+	assert.ok(total <= Math.floor(field.blobs) && plain.every((f) => f.w <= 1), 'shares split a form, never add to it');
 });
