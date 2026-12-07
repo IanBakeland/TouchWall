@@ -8,10 +8,33 @@
 
 import * as THREE from 'three/webgpu';
 import { renderSVG } from 'uqr';
+import { rndC, wordCurve } from './words.js';
 
 const TAG_MIN_STRENGTH = 0.02; // below this a fading zone hides its tag
 
 const smooth = (t) => t * t * (3 - 2 * t);
+const clamp01 = (v) => Math.min(Math.max(v, 0), 1);
+const TAU = Math.PI * 2;
+
+// Letter centres of a text as fractions 0..1 of its width, and the width in em, measured once
+// per name in the words' font (canvas, so the page never has to lay out to measure).
+const measure = new OffscreenCanvas(1, 1).getContext('2d');
+measure.font = "bold 100px 'Helvetica Neue', Helvetica, Arial, sans-serif";
+function setLetters(el, name) {
+	const chars = [...name.toUpperCase()];
+	const widths = chars.map((c) => measure.measureText(c).width / 100 - 0.01); // letter-spacing -0.01em
+	const total = widths.reduce((a, b) => a + b, 0) || 1;
+	let x = 0;
+	el.centres = widths.map((wd) => (x += wd) / total - wd / 2 / total);
+	el.width = total;
+	el.name = name;
+	el.replaceChildren(...chars.map((c) => {
+		const span = document.createElement('span');
+		span.textContent = c === ' ' ? '\u00a0' : c;
+		return span;
+	}));
+	el.letters = [...el.children];
+}
 
 // cfg = shared zone config, read live: tags sit on the zone's edge (cfg.radius, m),
 // not on top of the formation. concepts = innovation names, conceptCfg = config.concepts.
@@ -127,14 +150,15 @@ export function createOverlay({ canvas, camera, library, concepts, cfg, conceptC
 			joinCount.textContent = `${used} / ${slots.length} zones in use`;
 		},
 
-		// Every frame: the floating words (network.update()). A word writes itself in from
-		// left to right (write), and when it leaves slides off the nearest side of the wall,
-		// rising a little and speeding up (leave).
+		// Every frame: the floating words (network.update()), as TD's word particles moved:
+		// every letter sits on the word's slowly gliding curve (wordCurve() in words.js),
+		// gathers in at its own moment, roughly left to right, out of a soft blur, and when
+		// the word leaves, breaks loose at its own pace and drifts off with the currents.
 		updateWords(list) {
 			const rect = canvas.getBoundingClientRect();
 			const m = toScreen(1, 0, rect)[0] - toScreen(0, 0, rect)[0]; // pixels per metre on the wall
-			list.forEach((w, i) => {
-				const el = wordEl(i);
+			list.forEach((w, slot) => {
+				const el = wordEl(slot);
 				const show = w.str > 0;
 				if (el.shown !== show) {
 					el.shown = show;
@@ -142,21 +166,50 @@ export function createOverlay({ canvas, camera, library, concepts, cfg, conceptC
 				}
 				if (!show) return;
 				const name = concepts[w.concept]?.name ?? '';
-				if (el.textContent !== name) el.textContent = name;
+				if (el.name !== name) setLetters(el, name);
 
-				let [x, y] = toScreen(w.x, w.y, rect);
-				const out = w.leave * w.leave * w.leave; // slow start, then away
-				const dir = w.x < 0 ? -1 : 1;
-				const size = conceptCfg.textHeight * w.scale * m;
-				// estimated, not measured: reading offsetWidth here would force a layout per word
-				const halfWidth = size * 0.4 * name.length * 0.5;
-				const toEdge = dir > 0 ? rect.right - x : x - rect.left;
-				x += dir * out * (toEdge + halfWidth + 20);
-				y -= out * m * 0.4;
-				el.style.fontSize = `${size.toFixed(1)}px`;
-				el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
-				el.style.setProperty('--write', smooth(Math.min(w.write, 1)).toFixed(3));
-				el.style.opacity = (1 - smooth(Math.max(w.leave - 0.75, 0) / 0.25)).toFixed(3);
+				const h = conceptCfg.textHeight * w.scale; // letter height on the wall (m)
+				el.style.fontSize = `${(h * m).toFixed(1)}px`;
+				const curve = wordCurve(slot, w, el.width * h);
+				const n = el.letters.length;
+				const wk = slot * 7 + w.concept * 13;
+				const flowA = rndC(wk, 80) * TAU; // the current this word drifts off with
+				el.letters.forEach((span, i) => {
+					const r = (salt) => rndC(wk * 61 + i, salt);
+					let [px, py] = curve.point(curve.start + curve.span * el.centres[i]);
+					const [tx, ty] = curve.tangent(curve.start + curve.span * el.centres[i]);
+					// alive: a letter breathes a little
+					px += 0.006 * Math.sin(w.age * 0.9 + r(1) * TAU);
+					py += 0.008 * Math.sin(w.age * 0.7 + r(2) * TAU);
+
+					// gathering in: from scattered (the own name from further off) into place
+					const d = 0.4 * (n > 1 ? i / (n - 1) : 0) + 0.1 * r(3);
+					const e = smooth(clamp01((w.write - d) / 0.5));
+					const fa = r(4) * TAU;
+					const from = (w.own ? 0.5 + 0.6 * r(5) : 0.12 + 0.25 * r(5)) * (1 - e);
+					px += Math.cos(fa) * from;
+					py += Math.sin(fa) * from * 0.6 - 0.05 * (1 - e);
+
+					// breaking up: its own direction, lightly bent by the current, slowly
+					const dl = 0.5 * r(6);
+					const q = smooth(clamp01((w.leave - dl) / 0.45));
+					const ra = r(7) * TAU;
+					let ddx = Math.cos(ra) + 0.6 * Math.cos(flowA);
+					let ddy = Math.sin(ra) + 0.6 * Math.sin(flowA) + 0.3;
+					const dn = Math.hypot(ddx, ddy) || 1;
+					const far = q * (0.12 + 0.3 * r(8));
+					px += (ddx / dn) * far;
+					py += (ddy / dn) * far;
+
+					const [sx, sy] = toScreen(px, py, rect);
+					const turn = -Math.atan2(ty, tx) + (r(9) - 0.5) * 0.8 * q;
+					const blur = ((1 - e) * 0.3 + q * 0.35) * h * m;
+					const alpha = e * (1 - smooth(clamp01((q - 0.35) / 0.55))) * (w.ambient ? 0.7 : 1);
+					span.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) rotate(${turn.toFixed(3)}rad) translate(-50%, -50%)`;
+					span.style.opacity = alpha.toFixed(3);
+					const f = blur > 0.3 ? `blur(${blur.toFixed(1)}px)` : '';
+					if (span.style.filter !== f) span.style.filter = f;
+				});
 			});
 		},
 	};

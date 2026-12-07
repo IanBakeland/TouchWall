@@ -101,11 +101,12 @@ export const connect = {
 export const concepts = {
 	on: true,              // Concepton
 	textHeight: 0.18,      // Concepttextheight  text height (m)
-	stagger: 1.2,          // Conceptstagger words one by one (s)
-	fadeIn: 1.5,           // write in, left to right (s)   (TD Conceptin 2.5: particle fade in)
-	fadeOut: 2.5,          // slide off the wall (s)        (TD Conceptout 6: particle fade out)
-	ambientGap: 9,         // Conceptambientgap   an ambient word every ... (s)
-	ambientLife: 12,       // Conceptambientlife  an ambient word stays ... (s)
+	related: 1,            // related innovations per material (TD: 2)
+	stagger: 3,            // Conceptstagger words one by one (s) (TD 1.2)
+	fadeIn: 2.5,           // Conceptin   letters gather in (s)
+	fadeOut: 5,            // Conceptout  letters drift apart (s) (TD 6)
+	ambientGap: 22,        // Conceptambientgap   an ambient word every ... (s) (TD 9)
+	ambientLife: 14,       // Conceptambientlife  an ambient word stays ... (s) (TD 12)
 };
 
 export const touch = {

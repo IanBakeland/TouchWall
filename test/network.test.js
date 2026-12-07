@@ -10,7 +10,7 @@ import { parseConcepts, parseLibrary } from '../src/shared/library.js';
 import { field, connect, concepts as conceptCfg, reveal as revealCfg } from '../src/shared/config.js';
 import { assignColumns, createMaterials, formsAt, hashU, nearestPid } from '../src/wall/materials.js';
 import { createLinks, MAX_LINKS } from '../src/wall/links.js';
-import { createWords, MAX_WORDS } from '../src/wall/words.js';
+import { createWords, EM_PER_CHAR, MAX_WORDS, wordCurve } from '../src/wall/words.js';
 import { createNetwork } from '../src/wall/network.js';
 import { stretchContrast } from '../src/wall/photos.js';
 
@@ -111,7 +111,7 @@ test('far-apart hands and Connect off make no link', () => {
 const seeded = (s = 1) => () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
 const cfg = { concepts: conceptCfg, reveal: revealCfg };
 
-test('a held material brings up its own name and two related innovations', () => {
+test('a held material brings up its own name and its related innovations (Related Words)', () => {
 	const words = createWords({ concepts, photos: library.photos, random: seeded() });
 	let out;
 	for (let i = 0; i < 300; i++) out = words.update(1 / 30, i / 30, [held(0, 5)], wall, cfg);
@@ -121,7 +121,8 @@ test('a held material brings up its own name and two related innovations', () =>
 	assert.ok(own, 'the own name');
 	assert.equal(own.l2, -2);
 	const related = on.filter((w) => w.concept !== 5);
-	assert.equal(related.length, 2);
+	assert.equal(related.length, conceptCfg.related);
+	assert.equal(conceptCfg.related, 1, 'calm: one related word per material');
 	// related = same group or shared title words, never the material itself
 	const group = library.photos[5].group;
 	assert.ok(related.every((w) => concepts[w.concept].groups.has(group) || concepts[w.concept].keys.length));
@@ -130,10 +131,14 @@ test('a held material brings up its own name and two related innovations', () =>
 test('touching a visible word forms that innovation; if it is shown, a close relative', () => {
 	const words = createWords({ concepts, photos: library.photos, random: seeded(3) });
 	let out;
-	for (let i = 0; i < 300; i++) out = words.update(1 / 30, i / 30, [held(0, 5)], wall, cfg);
+	// 25 s: the words have glided a good way along their curves
+	for (let i = 0; i < 30 * 25; i++) out = words.update(1 / 30, i / 30, [held(0, 5)], wall, cfg);
 	const w = out.find((v) => v.str > 0.5 && v.l2 !== -2);
-	// the text is centred on (x, y)
-	const cid = words.hitConcept(w.x + 0.2, w.y + 0.05, conceptCfg.textHeight);
+	// where the text is on its gliding curve right now: its last letter
+	const curve = wordCurve(out.indexOf(w), w, conceptCfg.textHeight * EM_PER_CHAR * concepts[w.concept].name.length);
+	const [tx, ty] = curve.point(curve.start + curve.span * 0.95);
+	assert.ok(Math.hypot(tx - w.x, ty - w.y) > 0.3, 'the text has moved away from its anchor');
+	const cid = words.hitConcept(tx, ty + 0.05, conceptCfg.textHeight);
 	assert.equal(cid, w.concept);
 	assert.equal(words.bestMaterial(cid, new Set()), cid);
 	const alt = words.bestMaterial(cid, new Set([cid]));
@@ -145,12 +150,12 @@ test('with nobody at the wall an ambient word comes and goes', () => {
 	const words = createWords({ concepts, photos: library.photos, random: seeded(7) });
 	let seen = false;
 	let out;
-	for (let i = 0; i < 30 * 40; i++) {
+	for (let i = 0; i < 30 * 60; i++) {
 		out = words.update(1 / 30, i / 30, [], wall, cfg);
 		if (out.some((w) => w.str > 0.5 && w.l1 === -1)) seen = true;
 	}
 	assert.ok(seen);
-	assert.ok(out.filter((w) => w.str > 0).length <= 2, 'at most two at once');
+	assert.ok(out.filter((w) => w.str > 0).length <= 1, 'one at a time');
 });
 
 test('one tap is enough: the material stays tapHold seconds after the hand left', () => {

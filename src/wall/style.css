@@ -114,8 +114,8 @@ body {
 
 /* ---------- innovation words ---------- */
 
-/* placed and sized by overlay.js (translate + font-size). --write 0..1 wipes the text in from
-   left to right with a soft edge; the padding leaves room for the shadow inside the mask. */
+/* one .word per word slot, one span per letter: overlay.js sizes the word (font-size) and
+   places, turns, blurs and fades every letter on the word's curve */
 #words {
 	position: fixed;
 	inset: 0;
@@ -124,21 +124,19 @@ body {
 }
 
 .word {
-	--write: 0;
-	position: absolute;
-	left: 0;
-	top: 0;
-	padding: 0.3em 0.6em;
-	white-space: nowrap;
 	font-weight: 700;
 	line-height: 1;
 	text-transform: uppercase;
-	letter-spacing: -0.01em;
-	color: #fff;
-	text-shadow: 0 0 0.4em #000;
-	--wipe: linear-gradient(90deg, #000 calc(var(--write) * 125% - 25%), transparent calc(var(--write) * 125%));
-	-webkit-mask-image: var(--wipe);
-	mask-image: var(--wipe);
+	color: #fbf8f2;
+	text-shadow: 0 0 0.35em rgb(0 0 0 / 0.8);
+}
+
+.word span {
+	position: absolute;
+	left: 0;
+	top: 0;
+	white-space: pre;
+	opacity: 0;
 	will-change: transform, opacity;
 }
 

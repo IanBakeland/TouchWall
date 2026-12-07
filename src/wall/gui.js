@@ -65,9 +65,10 @@ export function createGui({ field, physics, reveal, connect, concepts, touch, zo
 	const words = gui.addFolder('Innovation');
 	words.add(concepts, 'on').name('Innovation On');
 	words.add(concepts, 'textHeight', 0.05, 0.5).name('Text Height (m)');
-	words.add(concepts, 'stagger', 0, 5).name('Words One By One (s)');
-	words.add(concepts, 'fadeIn', 0.2, 10).name('Write In (s)');
-	words.add(concepts, 'fadeOut', 0.2, 15).name('Slide Away (s)');
+	words.add(concepts, 'related', 0, 4, 1).name('Related Words');
+	words.add(concepts, 'stagger', 0, 8).name('Words One By One (s)');
+	words.add(concepts, 'fadeIn', 0.2, 10).name('Gather In (s)');
+	words.add(concepts, 'fadeOut', 0.2, 15).name('Drift Apart (s)');
 	words.add(concepts, 'ambientGap', 2, 60).name('Ambient Word Every (s)');
 	words.add(concepts, 'ambientLife', 2, 60).name('Ambient Word Stays (s)');
 
