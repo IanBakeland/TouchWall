@@ -67,6 +67,8 @@ function reply(res, status, body) {
 	res.statusCode = status;
 	res.setHeader('Content-Type', 'application/json');
 	res.setHeader('Cache-Control', 'no-store');
+	// as the Worker: the visitor site (AAW_QR_Site) runs on another origin; GET only, no cookies
+	res.setHeader('Access-Control-Allow-Origin', '*');
 	res.end(JSON.stringify(body));
 }
 

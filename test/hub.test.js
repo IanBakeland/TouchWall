@@ -14,8 +14,8 @@ test('rejects bad session ids, numbers and routes', () => {
 	assert.equal(hub.request('select', params({ sid: '<x>', g: '0' }))[0], 400);
 	assert.equal(hub.request('nope', params({ sid: 'a' }))[0], 404);
 	// "1e0" and "0x1" are not plain whole numbers: treated as no choice (clear)
-	assert.deepEqual(hub.request('select', params({ sid: 'a', g: '1e0' })), [200, { slot: null, group: null, product: -1 }]);
-	assert.deepEqual(hub.request('select', params({ sid: 'a', g: '1' })), [200, { slot: 0, group: 1, product: -1 }]);
+	assert.deepEqual(hub.request('select', params({ sid: 'a', g: '1e0' })), [200, { slot: null, group: null, product: -1, walls: 0 }]);
+	assert.deepEqual(hub.request('select', params({ sid: 'a', g: '1' })), [200, { slot: 0, group: 1, product: -1, walls: 0 }]);
 });
 
 test('a wall gets the zones at once, then only changes', () => {
@@ -30,4 +30,13 @@ test('a wall gets the zones at once, then only changes', () => {
 	assert.match(events[1], /^event: zones\ndata: \[\{"sid":"a","group":0,"product":-1\}/);
 	remove();
 	assert.equal(hub.wallCount, 0);
+});
+
+test('a phone hears whether a wall is listening', () => {
+	const hub = createHub(library);
+	assert.equal(hub.request('select', params({ sid: 'a', g: '0' }))[1].walls, 0);
+	const remove = hub.addWall(() => {});
+	assert.equal(hub.request('ping', params({ sid: 'a' }))[1].walls, 1);
+	remove();
+	assert.equal(hub.request('ping', params({ sid: 'a' }))[1].walls, 0);
 });

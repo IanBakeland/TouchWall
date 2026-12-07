@@ -3,7 +3,9 @@
 //   server/phoneServer.js   local, inside Vite (npm run dev / preview), Node
 //   worker/index.js         online, a Cloudflare Durable Object (one per room)
 //
-// Routes (GET, answer { slot, group, product }; slot null = waiting for a free zone):
+// Routes (GET, answer { slot, group, product, walls }; slot null = waiting for a free zone,
+// walls = how many walls are listening to this room right now, so a phone can tell
+// "sent" from "the wall has it"):
 //   select?sid=&g=    pick subcategory g (0..24), or -1 to clear
 //   product?sid=&p=   form product (photo id) p in this phone's zone
 //   ping?sid=         keep this phone's zone alive
@@ -56,8 +58,8 @@ export function createHub(library) {
 			else if (route === 'product') result = sessions.product(sid, int('p'));
 			else if (route === 'ping') result = sessions.ping(sid);
 			else return [404, { error: 'unknown route' }];
-			broadcast();
-			return [200, result];
+			broadcast(); // written to every connected wall before the phone gets its answer
+			return [200, { ...result, walls: walls.size }];
 		},
 
 		// A wall connects: it gets the current zones at once, then every change.

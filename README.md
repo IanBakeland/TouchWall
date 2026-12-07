@@ -332,6 +332,15 @@ too. There are no secrets in this repository; the two addresses in `.env` are pu
 (they are in the published JavaScript anyway). Anything private goes in `.env.local`, which
 is not committed.
 
+**`walls` in every phone answer** (`hub.js`): how many walls are listening to the room when the
+answer leaves. The visitor site uses it to say "on the wall" only when a wall really has the
+choice, and "sent" otherwise. It needs `npx wrangler deploy` to reach the online Worker
+(not done yet; ask first, the Worker is shared); until then the site sees no `walls` field
+and keeps its neutral wording. A wall that vanished without closing its stream still counts
+until the Worker's next keep-alive write fails (at most 20 s). The local phone server also
+sends the Worker's CORS header now, so the visitor site's dev server can talk to
+`npm run dev:fake` directly.
+
 Why `VITE_PHONE_PAGE` was needed: the old online mode assumed the wall itself was on
 GitHub Pages and put `phone.html` next to it. TouchWall runs on the wall computer, so that
 address would be `localhost`, which phones cannot open.
