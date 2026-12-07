@@ -1,10 +1,12 @@
 # Design
 
 How TouchWall looks and behaves: the public wall, the operator screens, and how a touch on
-a real wall becomes a visual response. The particle image itself is unchanged from
-ThreeToTouchDesigner, whose DESIGN.md documents the shader-level detail (forms, folds,
-filaments, motion timings, TouchDesigner mapping). The TouchDesigner project
-`AW_materiaalmuur.9.toe` stays the reference for the look.
+a real wall becomes a visual response. The particle image is a port of the designer's
+TouchDesigner project `Particle_Web_v28.toe` (`/project1/particle_field`), which stays the
+reference for the look. Its web is the same as ThreeToTouchDesigner's, whose DESIGN.md
+documents the shader-level detail (forms, folds, filaments, motion timings); this file adds
+what v28 brought: material reveals, innovation words and bridges between hands. Where the
+port differs from the TD file, see §12.
 
 ## 1. Design direction
 
@@ -36,7 +38,26 @@ A black wall, 6 m wide in the simulation (its height follows the screen), filled
 - **Depth and folds**: forms have volume and 3D turbulence. A fabric-like fold texture is
   lit from the top left.
 - **Sprites**: each particle is a tiny lit sphere, 2.4 px at 1280 px wide.
-- **Grade**: vibrance, a soft S-curve, slight warmth.
+- **Grade**: vibrance, a soft S-curve, slight warmth, then a soft bloom.
+
+On top of the web, two more particle layers answer the hands:
+
+- **Material reveal** (240 000 particles shared by all hands): the cut-out of one product,
+  about 1.7 m, just above the hand, built up over ~5 s. Now and then part of it gathers into
+  the product's name, in its own colours, and melts back. The particles stream in from the
+  web along a few curved paths; the wall behind the
+  silhouette darkens softly and grainily, so the material reads clearly without cutting a
+  hole.
+- **Innovation words** (150 000 particles): the innovation the material belongs to and two
+  related ones, written in particles near the hand where there is room, with a dark halo so
+  they stay readable on a light material. When nobody touches the wall, an ambient word
+  drifts in now and then.
+- **Bridges**: two held hands within reach of each other are joined by a bright band of
+  web particles, which grows in and fades when one lets go.
+
+All three share one physics model with the web: a spring to the target, a slow curl-noise
+flow, repulsion from dense spots (read from a small blurred density image of the last
+frame) and a wake behind a moving hand.
 
 The simulation's 6 m width does not need to match the real wall: touches arrive as 0..1 of
 the image, so they always land at the right spot. `Wall Width` in the panel (**H**) can be
@@ -81,6 +102,8 @@ All interface text uses **Helvetica** (`'Helvetica Neue', Helvetica, Arial`):
   a small bold uppercase header ("TOUCHWALL · OPERATOR" and the four stages), large
   centred instructions, muted key hints at the bottom.
 - Debug panel: monospace (`ui-monospace, Menlo`), 12 px, aligned columns.
+- Particle text (material names, innovation words): bold Helvetica, uppercase, rendered once
+  into a texture and written by the particles; long names get a smaller size so they fit.
 
 ## 6. Information on the wall
 
@@ -107,11 +130,13 @@ feel:
 | Moment | What the visitor sees | Why |
 |---|---|---|
 | Hand lands | After ~0.1 s (two lidar revolutions) the touch counts; the formation builds over 1.2 s (`attack`) | Confirmation rejects stray reflections; the fade hides the delay |
-| Hand rests | The material under it gathers into 2–4 lobes of one product, sharp, with filaments streaming in and a loose cloud around | the shader's touch formation |
+| Hand rests | The web gathers around it with filaments flowing out of the hand; the nearest product streams in as a sharp cut-out (its name now and then), and its innovation words appear around it | v28's reveal and concepts |
+| Hand on a floating word | That innovation is chosen: the hand shows one of its materials | script_reveal + script_concepts |
+| Two hands near each other | A bright bridge of particles joins them; more related words appear | script_connect |
 | Hand moves | The formation follows with a 0.25 s soft delay (`followLag`) | Smooths sensor jitter (±4 mm) without feeling slow |
 | Fast swipe | The formation trails behind and catches up | The tracker keeps the touch up to 8 m/s |
 | Hand briefly hidden (another hand in front) | Nothing changes for 0.2 s | Dropout hold in the tracker |
-| Hand lifts | The formation dissolves over 2.5 s (`release`) | |
+| Hand lifts | The material and words flow back into the web, the formation dissolves over 2.5 s (`release`) | |
 | Several people | One formation each, up to 8; a new touch takes the weakest slot, so a newcomer always gets a response | TD slot logic |
 | Leaning on the wall | Nothing | Blobs wider than 35 cm are ignored |
 | Touch outside the projected image | Nothing | The calibrated zone filters it |
@@ -172,3 +197,40 @@ the operator can see how long to hold.
 - Limit: the wall image has no non-visual equivalent; touching needs reach up to the
   calibrated area (consider the lower part of the wall for wheelchair users when placing the
   image).
+
+## 12. Differences from the TouchDesigner file
+
+The port follows `Particle_Web_v28.toe` line by line where it can. These are the deliberate
+differences; add to this list when you add one.
+
+**Left out**
+
+- `phone_link` (a WebSocket to a `/live` page that does not exist, broadcast waves, forced
+  photo ids). Phones keep TouchWall's own zone system (§6).
+- The presence / call-to-action text (`glsl_cta`, the "caught" text). TouchWall has its own
+  call to touch (the dot hand, README §1).
+- `glsl_labels` (opacity 0 in the TD file) and the label branches of the particle shaders.
+- `geo_connect`: it is not rendered in the TD file, so the link age, energy and photo ids it
+  needs are not computed. The bridges themselves are drawn by the web, as in TD.
+- The filament branch of the concepts shader: unreachable in the TD file.
+- `Revealedgeturb` and `Revealbend`: parameters that no shader reads.
+
+**Changed**
+
+- The camera stays centred. The TD file has a frozen camera offset; here it would shift the
+  particles away from where the touches land on the wall.
+- The text arrays hold one coverage channel (8-bit red) instead of RGBA: a quarter of the
+  memory, same shapes.
+- The width of each innovation word is measured once on the CPU when the texture is made,
+  instead of every particle scanning the texture every frame.
+- The density image is one blur pass at 192 × 80 instead of TD's blur chain: the same
+  smooth "where is it crowded" image, not bit-identical.
+- Blur sizes (halo, bloom) are TD filter sizes in pixels of a 1280 px wide image, mapped to
+  a gaussian sigma; the softness is close, not identical.
+- With *Material Reveal* or *Innovation* off, their simulation is skipped instead of
+  running invisibly.
+
+**Added**
+
+- The call to touch (dot hand) is not a hand for v28: it pulls the web a little but gets no
+  material, no words and no bridges.
