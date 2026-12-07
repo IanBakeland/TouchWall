@@ -50,10 +50,11 @@ Phones ──► visitor site (or phone.html) ──► phone server (local Vite
    go through the original TouchDesigner touch logic: each one gets a slot that fades in over
    1.2 s, follows the hand with a 0.25 s delay and fades out over 2.5 s.
 6. **Answer the hand** (the particle system of `Particle_Web_v28.toe`, see *The particle
-   system* below). Each held hand gets the material nearest to it: its particles leave the
+   system* below). Each touch gets the material nearest to it: its particles leave the
    web and form the cut-out product; related innovation words float up
-   around it; two hands close together are joined by a bright bridge of particles. When the
-   hand lifts, everything flows back into the web.
+   around it; two hands close together are joined by a bright bridge of particles. One tap
+   is enough: the material stays 7 s after the hand lifts (*Stay After Touch*), then
+   everything flows back into the web.
 
 The LiDAR side only ever hands over `[{ id, x, y }]` in 0..1. It never touches Three.js, and
 the particle wall never sees lidar millimetres. Either side can be tested or replaced on
@@ -357,7 +358,7 @@ npm test             # all tests (node:test)
 | `test/pipeline.test.js` | **The fake wall's whole visitor script**, 480 revolutions, through the real pipeline |
 | `test/touch.test.js` | Touch slots: fades, matching, multi-touch, LiDAR coordinates → wall metres, release, hand velocity, the invite marked as not a hand |
 | `test/zones.test.js` | A phone's product stays *Product Hold* seconds, then the zone lets go; a new pick shows again; subcategories stay; a product has no energy wave |
-| `test/network.test.js` | The v28 hand logic on the CPU: the shader hash, `concepts.csv`, nearest material, a material locked per hand and freed after it flowed back, bridges growing and fading, innovation words (own name + 2 related), touching a word, ambient words |
+| `test/network.test.js` | The v28 hand logic on the CPU: the shader hash, `concepts.csv`, nearest material, a material locked per hand and freed after it flowed back, bridges growing and fading, innovation words (own name + 2 related), touching a word, ambient words, one tap keeping its material 7 s, the photo contrast stretch |
 | `test/bridge.test.js` | Lidar packet decoding; the driver on serialport's mock port (info, whole revolutions, resync after a stray byte, unplug mid-scan); fake ray casting and scenes |
 | `test/hub.test.js`, `zoneSessions.test.js`, `csv.test.js` | Phone server (from ThreeToTouchDesigner) |
 

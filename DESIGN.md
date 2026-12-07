@@ -39,6 +39,10 @@ A black wall, 6 m wide in the simulation (its height follows the screen), filled
   lit from the top left.
 - **Sprites**: each particle is a tiny lit sphere, 2.4 px at 1280 px wide.
 - **Grade**: vibrance, a soft S-curve, slight warmth, then a soft bloom.
+- **Photo contrast**: every photo's product tones are stretched to the full range when
+  loading, and a photo's background is dimmed next to its product (read from the cut-out),
+  so white products on white studio backgrounds keep their shape instead of reading as a
+  flat white cloud.
 
 On top of the web, two more particle layers answer the hands:
 
@@ -139,7 +143,7 @@ feel:
 | Hand moves | The formation follows with a 0.25 s soft delay (`followLag`) | Smooths sensor jitter (±4 mm) without feeling slow |
 | Fast swipe | The formation trails behind and catches up | The tracker keeps the touch up to 8 m/s |
 | Hand briefly hidden (another hand in front) | Nothing changes for 0.2 s | Dropout hold in the tracker |
-| Hand lifts | The material and words flow back into the web, the formation dissolves over 2.5 s (`release`) | |
+| Hand lifts | The web formation dissolves over 2.5 s (`release`); the material and its words stay 7 s (`reveal.tapHold`), then flow back into the web | One tap is enough: nobody has to keep a hand on the wall |
 | Several people | One formation each, up to 8; a new touch takes the weakest slot, so a newcomer always gets a response | TD slot logic |
 | Leaning on the wall | Nothing | Blobs wider than 35 cm are ignored |
 | Touch outside the projected image | Nothing | The calibrated zone filters it |
@@ -238,6 +242,14 @@ differences; add to this list when you add one.
   running invisibly.
 
 **Added**
+
+- One tap is enough: a touch keeps its material (and words) for 7 s after the hand left
+  (`reveal.tapHold`, *Stay After Touch*), at the spot of the touch. In TD the material
+  starts flowing back as soon as the hand leaves.
+- Photo contrast in the web: each photo's product tones are stretched to the full range on
+  load (`field.photoContrast`, 2nd..98th percentile, at most 3x, the white studio background
+  ignored), and the photo's background is dimmed next to the product using the cut-out's
+  alpha (`field.photoBackground` 0.35, *Photo Background*; 1 = TD's colours).
 
 - A product picked on a phone forms exactly that product as a material reveal at its zone,
   with its words, as if a hand touched there. Touches and phones share the reveal's 4 hand
