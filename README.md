@@ -78,7 +78,8 @@ behind each material, a halo behind words, and bloom. A hand that lands on a flo
 gets a material of that innovation. A product picked on a phone forms exactly that product
 at the phone's zone, as if a hand touched there, with its name in particles above it (no
 HTML tag); after 7 s (*Product Hold* in the panel's *Phone Zones*) it flows back like a
-hand letting go. Touches and phones share 4 material places.
+hand letting go. It forms as calmly as a touch: the energy wave of a phone pick only
+stays for a subcategory (*Product Energy*). Touches and phones share 4 material places.
 
 The panel (**H**) has the v28 controls under *Physics*, *Material Reveal*, *Connect*,
 *Innovation* and *Colour → Bloom*. Where this port differs from the TouchDesigner file,
@@ -355,7 +356,7 @@ npm test             # all tests (node:test)
 | `test/tracker.test.js` | Confirmation, stray rejection, dropout hold, fast swipes, stable ids |
 | `test/pipeline.test.js` | **The fake wall's whole visitor script**, 480 revolutions, through the real pipeline |
 | `test/touch.test.js` | Touch slots: fades, matching, multi-touch, LiDAR coordinates → wall metres, release, hand velocity, the invite marked as not a hand |
-| `test/zones.test.js` | A phone's product stays *Product Hold* seconds, then the zone lets go; a new pick shows again; subcategories stay |
+| `test/zones.test.js` | A phone's product stays *Product Hold* seconds, then the zone lets go; a new pick shows again; subcategories stay; a product has no energy wave |
 | `test/network.test.js` | The v28 hand logic on the CPU: the shader hash, `concepts.csv`, nearest material, a material locked per hand and freed after it flowed back, bridges growing and fading, innovation words (own name + 2 related), touching a word, ambient words |
 | `test/bridge.test.js` | Lidar packet decoding; the driver on serialport's mock port (info, whole revolutions, resync after a stray byte, unplug mid-scan); fake ray casting and scenes |
 | `test/hub.test.js`, `zoneSessions.test.js`, `csv.test.js` | Phone server (from ThreeToTouchDesigner) |

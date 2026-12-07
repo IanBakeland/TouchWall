@@ -135,7 +135,7 @@ feel:
 | Hand rests | The web gathers around it with filaments flowing out of the hand; the nearest product streams in as a sharp cut-out (its name now and then), and its innovation words appear around it | v28's reveal and concepts |
 | Hand on a floating word | That innovation is chosen: the hand shows one of its materials | script_reveal + script_concepts |
 | Two hands near each other | A bright bridge of particles joins them; more related words appear | script_connect |
-| A phone picks a product | That exact product forms as a material at the phone's zone, with its name and words in particles, like a touch there; after 7 s it flows back | §12 *Added* |
+| A phone picks a product | That exact product forms as a material at the phone's zone, with its name and words in particles, calmly like a touch there (no energy wave); after 7 s it flows back | §12 *Added* |
 | Hand moves | The formation follows with a 0.25 s soft delay (`followLag`) | Smooths sensor jitter (±4 mm) without feeling slow |
 | Fast swipe | The formation trails behind and catches up | The tracker keeps the touch up to 8 m/s |
 | Hand briefly hidden (another hand in front) | Nothing changes for 0.2 s | Dropout hold in the tracker |
@@ -244,6 +244,9 @@ differences; add to this list when you add one.
   places; a place stays reserved until its material has flowed back, and a 5th gets none
   (as a 5th hand in TD). Picking another product lets the old one flow back and forms the
   new one. A product stays 7 s (`zones.productHold`), then lets go like a hand.
+- A product pick forms calmly: the filter event's energy wave (a ring pushing outward,
+  springs that overshoot and swirl) is off for products (`zones.productEnergy` 0, *Product
+  Energy* in the panel; 1 = TD's burst). A subcategory pick keeps TD's wave.
 
 - The call to touch (dot hand) is not a hand for v28: it pulls the web a little but gets no
   material, no words and no bridges.
