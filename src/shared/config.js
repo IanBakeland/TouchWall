@@ -159,3 +159,9 @@ export const MAX_ZONES = 6;   // must match MAX_ZONES in shaders/particles.wgsl
 // Where a zone sits on the wall (m), per slot: ordered so new zones spread out.
 // Copied from SLOTS in filter_zones/zones.
 export const ZONE_SLOTS = [[-1.8, 0.3], [1.7, -0.25], [-0.1, 0.35], [2.6, 0.3], [-2.6, -0.35], [0.7, -0.4]];
+
+// What visitors call each slot: where it sits across the 6 m image, left to right in fifths
+// (x / wallSizeX). Visitors never see slot numbers (they meant nothing to them in user tests);
+// the phone says "left", the wall's tag says what they picked. AAW_QR_Site keeps a translated
+// copy (src/state/wall-link.ts): change both together.
+export const ZONE_PLACES = ['left', 'right', 'centre', 'far right', 'far left', 'centre right'];

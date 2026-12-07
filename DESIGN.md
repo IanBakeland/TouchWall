@@ -74,7 +74,7 @@ look smaller relative to the image.
 |---|---|---|
 | Background | `#000000` | wall, setup screens |
 | Content | the product photos (25 A@W categories) | `public/photos/` |
-| Accent | `#0072B6` Belgium blue (Pantone 300) | zone numbers, join panel bar, phone selection; operator: current target, current stage, touch rings, calibrated area, debug panel bar |
+| Accent | `#0072B6` Belgium blue (Pantone 300) | join panel bar, phone selection, the place on the fallback phone page; operator: current target, current stage, touch rings, calibrated area, debug panel bar |
 | Text | `#FFFFFF` titles, `#8C8C8C` labels (`--muted`) | overlay, operator screens |
 | Operator status | `#3FAE6A` ok, `#E0523A` problem / outside, `#5C5C5C` not yet | checklist, verify counts, rings outside the image |
 | Panels | black at 72–78 % with a 3 px accent bar | join panel (left bar), debug panel (right bar) |
@@ -116,18 +116,20 @@ All interface text uses **Helvetica** (`'Helvetica Neue', Helvetica, Arial`):
 There are no separate "information cards". Material information appears in two places,
 both from ThreeToTouchDesigner:
 
-- **Zone tags** on the wall: "ZONE 03" (blue) and the category in bold uppercase, for a
-  phone that picked a subcategory. They sit just above their zone and fade with it. A
+- **Zone tags** on the wall: the category in bold uppercase, for a phone that picked a
+  subcategory. No zone number: in user tests "ZONE 03" meant nothing to visitors. They sit
+  just above their zone and fade with it. A
   picked product gets no HTML tag: its name is written in particles above the material, the
   same as for a touch, so the wall has one text style for materials.
 - **On the phone**: the A@W visitor site (AAW_QR_Site, its own DESIGN.md), which the QR code
-  opens. It confirms each pick with a toast "On the wall in zone 03", using the same two-digit
-  zone numbers as the tags. Without internet the QR code opens `phone.html` instead: a grid
+  opens. It shows each pick by its name (as the tag writes it) and its place on the wall
+  ("Now on the wall, left"): `ZONE_PLACES` in `config.js`, from where each slot sits across
+  the image (`ZONE_SLOTS`). Without internet the QR code opens `phone.html` instead: a grid
   of category cards (first photo under a dark gradient; selected = blue) and a product list
   with thumbnail, title and exhibitor.
 
 The **join panel** (bottom left) shows the A@W mark, "The material network", the QR code and
-"n / 6 zones in use". It appears only while a phone server is reachable; **U** hides tags
+"n of 6 phones on the wall". It appears only while a phone server is reachable; **U** hides tags
 and panel.
 
 ## 7. Interaction feedback

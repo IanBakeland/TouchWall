@@ -55,7 +55,7 @@ export function createOverlay({ canvas, camera, library, concepts, cfg, conceptC
 			const el = document.createElement('div');
 			el.className = 'tag';
 			el.innerHTML =
-				'<div class="tag-inner"><span class="tag-zone"></span><span class="tag-group"></span><span class="tag-product"></span></div>';
+				'<div class="tag-inner"><span class="tag-group"></span><span class="tag-product"></span></div>';
 			tagLayer.append(el);
 			tags[i] = { el, key: '', parts: el.firstChild.children };
 		}
@@ -135,9 +135,9 @@ export function createOverlay({ canvas, camera, library, concepts, cfg, conceptC
 				if (key !== t.key) {
 					t.key = key;
 					const product = sl.product >= 0 ? library.photos[sl.product] : null;
-					t.parts[0].textContent = `Zone ${String(i + 1).padStart(2, '0')}`;
-					t.parts[1].textContent = library.groups[sl.group]?.name ?? '';
-					t.parts[2].textContent = product ? `${product.title} · ${product.exhibitor}` : '';
+					// no zone number: visitors find their pick by its name (their phone says where)
+					t.parts[0].textContent = library.groups[sl.group]?.name ?? '';
+					t.parts[1].textContent = product ? `${product.title} · ${product.exhibitor}` : '';
 				}
 				// Just above the zone, or below it when there is no room at the top of the screen
 				// (same rule as labelCenter() in TouchDesigner's glsl_field).
@@ -147,7 +147,7 @@ export function createOverlay({ canvas, camera, library, concepts, cfg, conceptC
 				t.el.classList.toggle('below', below);
 				t.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
 			});
-			joinCount.textContent = `${used} / ${slots.length} zones in use`;
+			joinCount.textContent = `${used} of ${slots.length} phones on the wall`;
 		},
 
 		// Every frame: the floating words (network.update()), as TD's word particles moved:

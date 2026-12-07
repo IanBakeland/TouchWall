@@ -57,7 +57,7 @@ button:focus-visible {
 	line-height: 1;
 }
 
-/* the zone number is the link between this phone and its tag on the wall */
+/* where this phone's pick sits on the wall (left … far right); the wall's tag shows its name */
 .zone {
 	display: flex;
 	flex-direction: column;
@@ -73,11 +73,11 @@ button:focus-visible {
 }
 
 .zone-number {
-	font-size: 40px;
+	font-size: 20px;
 	font-weight: 700;
-	line-height: 1;
+	line-height: 1.1;
 	color: var(--accent);
-	font-variant-numeric: tabular-nums;
+	text-transform: uppercase;
 }
 
 h1 {

@@ -7,7 +7,7 @@
 
 import './phone.css';
 import { fetchLibrary, PHOTO_FOLDER } from '../shared/library.js';
-import { zones as zoneConfig } from '../shared/config.js';
+import { ZONE_PLACES, zones as zoneConfig } from '../shared/config.js';
 import { apiUrl, ONLINE } from '../shared/phoneApi.js';
 
 const $ = (id) => document.getElementById(id);
@@ -99,13 +99,13 @@ function render() {
 	const product = library.photos[state.product];
 
 	$('zone').hidden = state.slot === null;
-	$('zone-number').textContent = state.slot === null ? '' : String(state.slot + 1).padStart(2, '0');
+	$('zone-number').textContent = state.slot === null ? '' : ZONE_PLACES[state.slot];
 	$('clear').hidden = state.group === null;
 
 	clearTimeout(waitTimer);
 	if (state.group === null || !group) setStatus('Nothing selected yet');
 	else if (state.slot === null) {
-		setStatus('All zones are busy — you are next');
+		setStatus('The wall is full — you are next');
 		waitTimer = setTimeout(() => call('ping'), 3000);
 	} else setStatus('Showing on the wall', product ? product.title : group.name);
 

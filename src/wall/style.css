@@ -174,15 +174,6 @@ body {
 	display: block;
 }
 
-.tag-zone {
-	font-size: calc(var(--ui) * 0.8);
-	letter-spacing: 0.14em;
-	text-transform: uppercase;
-	color: var(--accent);
-	font-weight: 700;
-	margin-bottom: 0.2em;
-}
-
 .tag-group {
 	font-weight: 700;
 	font-size: calc(var(--ui) * 1.35);
