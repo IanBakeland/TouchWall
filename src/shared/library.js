@@ -1,10 +1,14 @@
-// The product library: photos.csv (one row per photo) + groups.csv (25 subcategories).
+// The product library: photos.csv (one row per photo) + groups.csv (25 subcategories)
+// + concepts.csv (the innovation names that float on the wall, wall only).
 // Used by the wall (photo texture, zone labels), the phone page (categories and products)
 // and the server (checking phone requests), so all three agree on ids and names.
 //
-// photos.csv: id,file,group,group_id,source_nr,exhibitor,title,category
-// groups.csv: group_id,group,start,count  (photos are sorted per group, so a group is the
-//             range start .. start + count - 1 of photo ids; the shader relies on that)
+// photos.csv:   id,file,group,group_id,source_nr,exhibitor,title,category
+// groups.csv:   group_id,group,start,count  (photos are sorted per group, so a group is the
+//               range start .. start + count - 1 of photo ids; the shader relies on that)
+// concepts.csv: id,concept,groups,keywords  (id = photo id; groups and keywords are lists
+//               separated by |; exported from the "concepts" table of Particle_Web_v28)
+// The cut-out photos (photos/cutout/NNN.webp, NNN = photo id) belong to the same ids.
 
 import { parseCsv } from './csv.js';
 
@@ -18,8 +22,10 @@ export function parseLibrary(photosCsv, groupsCsv) {
 			id: Number(p.id),
 			file: p.file,
 			groupId: Number(p.group_id),
+			group: p.group ?? '',
 			exhibitor: p.exhibitor ?? '',
 			title: p.title ?? '',
+			category: p.category ?? '',
 		}))
 		.sort((a, b) => a.id - b.id);
 	const groups = toObjects(groupsCsv)
@@ -33,6 +39,14 @@ export function parseLibrary(photosCsv, groupsCsv) {
 	return { photos, groups };
 }
 
+// concepts.csv -> [{ id, name, groups: Set, keys: [] }], index = id
+export function parseConcepts(conceptsCsv) {
+	const list = (s) => (s ?? '').split('|').filter(Boolean);
+	return toObjects(conceptsCsv)
+		.map((c) => ({ id: Number(c.id), name: c.concept, groups: new Set(list(c.groups)), keys: list(c.keywords) }))
+		.sort((a, b) => a.id - b.id);
+}
+
 // Browser (and Node 18+) version: fetch both files relative to the page.
 export async function fetchLibrary(folder = PHOTO_FOLDER) {
 	const [photosCsv, groupsCsv] = await Promise.all([
@@ -40,6 +54,11 @@ export async function fetchLibrary(folder = PHOTO_FOLDER) {
 		fetchText(folder + 'groups.csv'),
 	]);
 	return parseLibrary(photosCsv, groupsCsv);
+}
+
+// The innovation names (wall only).
+export async function fetchConcepts(folder = PHOTO_FOLDER) {
+	return parseConcepts(await fetchText(folder + 'concepts.csv'));
 }
 
 async function fetchText(url) {
