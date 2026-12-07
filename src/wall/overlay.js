@@ -82,12 +82,14 @@ export function createOverlay({ canvas, camera, library, cfg }) {
 			let used = 0;
 			slots.forEach((sl, i) => {
 				const t = tag(i);
-				const show = sl.s > TAG_MIN_STRENGTH && sl.owner !== null;
+				if (sl.s > TAG_MIN_STRENGTH && sl.owner !== null) used++;
+				// a product writes its own name in particles above it (words.js), as for a
+				// touch: no HTML tag on top of that, only for a subcategory without product
+				const show = sl.s > TAG_MIN_STRENGTH && sl.owner !== null && sl.product < 0;
 				t.el.style.opacity = show ? String(Math.min(1, sl.s * 1.4)) : '0';
 				// a faded-out tag keeps its old text: hide it from screen readers too
 				if (t.shown !== show) t.el.setAttribute('aria-hidden', String(!(t.shown = show)));
 				if (!show) return;
-				used++;
 
 				const key = `${sl.group}/${sl.product}`;
 				if (key !== t.key) {

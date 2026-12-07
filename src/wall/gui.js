@@ -108,6 +108,7 @@ export function createGui({ field, physics, reveal, connect, concepts, touch, zo
 	const phones = gui.addFolder('Phone Zones');
 	phones.add(zones, 'radius', 0.3, 2).name('Zone Radius (m)');
 	phones.add(zones, 'fade', 0.2, 6).name('Fade (s)');
+	phones.add(zones, 'productHold', 0, 30, 0.5).name('Product Hold (s)');
 	phones.add(field, 'edgeFray', 0, 1).name('Edge Fray');
 	phones.add(zones, 'testGroup', groupOptions).name('Test Phone Group');
 	phones.add(zones, 'testSlot', 0, 5, 1).name('Test Phone Zone');

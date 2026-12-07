@@ -46,6 +46,8 @@ export function createZones(groups, cfg) {
 		s: 0,            // strength 0..1
 		start: NO_EVENT, // wall time (s) when the current filter event started
 		armed: true,     // a fully faded slot starts a new event when it is used again
+		pick: null,      // the phone's current product pick ("sid/product") and when it came
+		pickedAt: 0,
 		x: 0,
 		y: 0,
 		age: 999,
@@ -76,7 +78,16 @@ export function createZones(groups, cfg) {
 			const k = 1 - Math.exp(-dt / Math.max(cfg.fade / 3, 1e-3));
 
 			slots.forEach((sl, i) => {
-				const want = current[i];
+				let want = current[i];
+				// A picked product stays Product Hold seconds, then the zone lets go of it like a
+				// hand leaving the wall; a new pick on that phone shows again. The phone keeps
+				// its zone slot on the server, so its next pick lands in the same zone.
+				const pick = want?.product >= 0 ? `${want.sid}/${want.product}` : null;
+				if (pick !== sl.pick) {
+					sl.pick = pick;
+					sl.pickedAt = now;
+				}
+				if (pick && cfg.productHold > 0 && now - sl.pickedAt > cfg.productHold) want = null;
 				let target = 0;
 				if (want) {
 					// A group change first fades the zone out; only a (nearly) empty zone
