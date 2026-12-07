@@ -1,26 +1,22 @@
-// Composite of the three particle layers (the last steps before the output; bloom is added
-// after this in compositor.js).
+// Composite of the web and the material particles (the last step before the output; bloom
+// is added after this in compositor.js).
 //
-// Port of two pixel shaders of Particle_Web_v28:
-//   /project1/particle_field/glsl_reveal  the material particles over the wall: the wall
-//       behind each material's silhouette darkens a little (soft and grainy, so it reads
-//       as a calmer patch of web, not a hole), then the material particles go on top
-//   /project1/particle_field/glsl_halo    the image darkens softly behind dense (formed)
-//       word particles and the words are laid on top again, so a name stays readable
-//       even on a light material
-// Left out: the "Sharp Image Overlay" comparison mode of glsl_reveal (off in TouchDesigner).
+// Port of /project1/particle_field/glsl_reveal (Particle_Web_v28): the material particles
+// over the wall. The wall behind each material's silhouette darkens a little (soft and
+// grainy, so it reads as a calmer patch of web, not a hole), then the material particles go
+// on top. Left out: the "Sharp Image Overlay" comparison mode (off in TouchDesigner), and
+// glsl_halo: the innovation words are HTML text here (overlay.js), not particles.
 //
 // wall      = the graded web (grade.wgsl)
 // cut       = the cut-out photos (premultiplied, v up, layer = photo id)
 // reveal    = the rendered material particles (premultiplied, transparent background)
-// words     = the rendered word particles, wordsBlur = the same, blurred (blur_halo)
 // hands     = per-frame hand data (network.js): row 0 = (x, y, strength, photo id or -1),
 //             row 1 = (age (s), rel (s))
 // uv        = screen position 0..1 (v down)
 // view      = (camera x, camera y, wall width, wall height) in meters
 // rev       = (shape size (m), lift above hand (0..1 of size), unused, time)
 // timing    = (formation time (s), travel time (s), release time (s), unused)
-// look      = (backing darkness, reveal on 0/1, halo strength, halo density threshold)
+// look      = (backing darkness, reveal on 0/1, unused, unused)
 fn composite(
 	wall: texture_2d<f32>,
 	wallSampler: sampler,
@@ -28,10 +24,6 @@ fn composite(
 	cutSampler: sampler,
 	reveal: texture_2d<f32>,
 	revealSampler: sampler,
-	words: texture_2d<f32>,
-	wordsSampler: sampler,
-	wordsBlur: texture_2d<f32>,
-	wordsBlurSampler: sampler,
 	hands: texture_2d<f32>,
 	uv: vec2f,
 	view: vec4f,
@@ -42,8 +34,6 @@ fn composite(
 	var col = textureSample(wall, wallSampler, uv).rgb;
 	// every sample before any branch: WGSL only allows textureSample in uniform control flow
 	let rv = textureSample(reveal, revealSampler, uv);
-	let word = textureSample(words, wordsSampler, uv);
-	let wordA = textureSample(wordsBlur, wordsBlurSampler, uv).a;
 
 	if (look.y > 0.5) {
 		let halfW = view.zw * 0.5;
@@ -84,11 +74,6 @@ fn composite(
 		// the material particles on top (premultiplied)
 		col = col * (1.0 - rv.a) + rv.rgb;
 	}
-
-	// name halo
-	let m = smoothstep(look.w, look.w * 3.0, wordA);
-	col *= 1.0 - look.z * m;
-	col = mix(col, word.rgb + col * (1.0 - word.a), vec3f(m));
 	return vec4f(col, 1.0);
 }
 

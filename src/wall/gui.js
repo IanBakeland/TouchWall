@@ -66,13 +66,10 @@ export function createGui({ field, physics, reveal, connect, concepts, touch, zo
 	words.add(concepts, 'on').name('Innovation On');
 	words.add(concepts, 'textHeight', 0.05, 0.5).name('Text Height (m)');
 	words.add(concepts, 'stagger', 0, 5).name('Words One By One (s)');
-	words.add(concepts, 'fadeIn', 0.2, 10).name('Fade In (s)');
-	words.add(concepts, 'fadeOut', 0.2, 15).name('Fade Out (s)');
-	words.add(concepts, 'formTime', 0.2, 8).name('Formation Time (s)');
+	words.add(concepts, 'fadeIn', 0.2, 10).name('Write In (s)');
+	words.add(concepts, 'fadeOut', 0.2, 15).name('Slide Away (s)');
 	words.add(concepts, 'ambientGap', 2, 60).name('Ambient Word Every (s)');
 	words.add(concepts, 'ambientLife', 2, 60).name('Ambient Word Stays (s)');
-	words.add(concepts, 'pointSize', 0.5, 4).name('Point Size (px)');
-	words.add(concepts, 'halo', 0, 1).name('Name Halo');
 
 	const depth = gui.addFolder('Depth & Light');
 	depth.add(field, 'depth', 0, 2).name('Depth Range (m)');

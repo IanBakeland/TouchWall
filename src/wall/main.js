@@ -15,9 +15,9 @@
 //   script_reveal / _connect / _concepts        -> network.js (materials.js, links.js, words.js)
 //   particle_field/geo_particles                -> particles.js + folds.js (the web)
 //   particle_field/geo_reveal                   -> reveal.js (the material at every hand)
-//   particle_field/geo_concepts                 -> concepts.js (the innovation words)
+//   particle_field/geo_concepts                 -> overlay.js (the innovation words, as HTML text)
 //   particle_field/cam_wall                     -> camera.js
-//   render_* -> grade -> reveal -> halo -> bloom -> compositor.js
+//   render_* -> grade -> reveal -> bloom        -> compositor.js
 //   speed_time (Flow Speed)                     -> `time` (below)
 
 import * as THREE from 'three/webgpu';
@@ -29,13 +29,12 @@ import {
 	touch as touchConfig, view, zones as zoneConfig,
 } from '../shared/config.js';
 import { fetchConcepts, fetchLibrary } from '../shared/library.js';
-import { createTextTexture, loadCutoutTexture, loadPhotoTexture } from './photos.js';
+import { createTextTexture, loadCutoutTexture, loadPhotoTexture, THUMB } from './photos.js';
 import { createZones } from './zones.js';
 import { createNetwork } from './network.js';
 import { createCompositor } from './compositor.js';
 import { createParticles } from './particles.js';
 import { createReveal } from './reveal.js';
-import { createConcepts } from './concepts.js';
 import { createTouch } from './touch.js';
 import { createInvite, drawInvite } from './invite.js';
 import { createWallCamera } from './camera.js';
@@ -153,14 +152,13 @@ async function init() {
 
 	if (mouseOnly) showMessage('Loading photos…');
 	const library = await fetchLibrary();
-	const [photoTexture, cutTexture, concepts] = await Promise.all([
+	const [{ texture: photoTexture, thumbs: photoThumbs }, { texture: cutTexture, thumbs: cutThumbs }, concepts] = await Promise.all([
 		loadPhotoTexture(library.photos, { contrast: field.photoContrast }),
 		loadCutoutTexture(library.photos),
 		fetchConcepts(),
 	]);
-	// name_lib: material names (title, capitals), concept_lib: innovation names
-	const names = createTextTexture(library.photos.map((p) => p.title.trim().toUpperCase()));
-	const words = createTextTexture(concepts.map((c) => c.name));
+	// name_lib: material names (title, capitals), for the hidden name inside a material
+	const nameTexture = createTextTexture(library.photos.map((p) => p.title.trim().toUpperCase()));
 	showMessage('');
 	// ?points= must be a positive whole number; anything else falls back to the default.
 	const pointsParam = Math.floor(Number(params.get('points')));
@@ -169,7 +167,8 @@ async function init() {
 
 	const wallCam = createWallCamera();
 	const zones = createZones(library.groups, zoneConfig);
-	const network = createNetwork({ library: { ...library, concepts }, wordWidths: words.widths });
+	const look = { photos: photoThumbs, cuts: cutThumbs, size: THUMB };
+	const network = createNetwork({ library: { ...library, concepts }, look });
 	const hands = texture(network.texture);
 	const compositor = createCompositor({ renderer, cutTexture, hands });
 
@@ -186,10 +185,9 @@ async function init() {
 	const wallTexture = compositor.wallTexture;
 	const zoneTexture = zones.texture;
 	const particles = createParticles({ count, photoTexture, cutTexture, zoneTexture, shared });
-	const reveal = createReveal({ count: revealConfig.points, cutTexture, nameTexture: names.texture, wallTexture, zoneTexture, shared });
-	const conceptLayer = createConcepts({ count: conceptConfig.points, wordTexture: words.texture, wallTexture, zoneTexture, shared });
+	const reveal = createReveal({ count: revealConfig.points, cutTexture, nameTexture, wallTexture, zoneTexture, shared });
 	// one scene per layer: they are rendered into separate images (compositor.js)
-	const scenes = Object.fromEntries([['web', particles], ['reveal', reveal], ['words', conceptLayer]]
+	const scenes = Object.fromEntries([['web', particles], ['reveal', reveal]]
 		.map(([name, system]) => [name, new THREE.Scene().add(system.mesh)]));
 
 	// The visible wall in meters; set by resize() (depends on the fit mode).
@@ -200,7 +198,7 @@ async function init() {
 	drawInvite(document.querySelector('.invite-hand'), document.querySelector('.invite-ring'));
 	const invite = createInvite(document.querySelector('#invite'), canvas, touchConfig);
 
-	const overlay = createOverlay({ canvas, camera: wallCam.camera, library, cfg: zoneConfig });
+	const overlay = createOverlay({ canvas, camera: wallCam.camera, library, concepts, cfg: zoneConfig, conceptCfg: conceptConfig });
 	const room = wallRoom();
 	connectPhones({
 		room,
@@ -264,7 +262,7 @@ async function init() {
 	let time = Number(params.get('t')) || 0;
 	// for debugging and benchmarking in the browser console
 	window.wall = { get time() { return time; }, get stage() { return stage; }, stats, renderer, particles, reveal,
-		concepts: conceptLayer, zones, compositor, lidar };
+		zones, compositor, lidar };
 	let last = performance.now();
 	let fpsTime = 0;
 	let fpsFrames = 0;
@@ -291,10 +289,11 @@ async function init() {
 		const slots = touch.update(dt);
 		// one frame behind the touches: invisible, and it needs this frame's `touching`
 		touch.setInvite(invite.update(dt, touch.touching, wall));
-		network.update({
+		const words = network.update({
 			dt, now: now / 1000, time, slots, phones, wall,
 			cfg: { field, reveal: revealConfig, connect: connectConfig, concepts: conceptConfig },
 		});
+		overlay.updateWords(words);
 		shared.uniforms.view.value.set(0, 0, wall.x, wall.y); // the camera looks at the wall centre
 		// each matrix column is one touch (column-major: elements[4k .. 4k+3])
 		slots.forEach((t, k) => {
@@ -313,19 +312,14 @@ async function init() {
 		renderer.compute(particles.compute);
 		compositor.renderWall(scenes.web, wallCam.camera, field);
 
-		// material and words (skipped while switched off)
+		// the materials (skipped while switched off)
 		if (revealConfig.on) {
 			reveal.update({ ...common, r: revealConfig });
 			renderer.compute(reveal.compute);
 		}
-		compositor.renderLayer('reveal', revealConfig.on && scenes.reveal, wallCam.camera);
-		if (conceptConfig.on) {
-			conceptLayer.update({ ...common, c: conceptConfig, r: revealConfig });
-			renderer.compute(conceptLayer.compute);
-		}
-		compositor.renderLayer('words', conceptConfig.on && scenes.words, wallCam.camera);
+		compositor.renderReveal(revealConfig.on && scenes.reveal, wallCam.camera);
 
-		compositor.render({ wall, time, r: revealConfig, c: conceptConfig, f: field });
+		compositor.render({ wall, time, r: revealConfig, f: field });
 		compositor.renderDensity();
 
 		fpsFrames++;

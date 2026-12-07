@@ -13,6 +13,7 @@ import { PHOTO_FOLDER } from '../shared/library.js';
 // are ~223 MB of GPU memory; 1024 would need ~890 MB.
 // Rows stay top-down: particles.wgsl flips v in photo().
 // contrast = config.field.photoContrast (see stretchContrast()).
+// Returns { texture, thumbs } (thumbs: see loadImages()).
 export async function loadPhotoTexture(photos, { folder = PHOTO_FOLDER, size = 512, contrast = 0 } = {}) {
 	return loadImages(photos.map((p) => folder + p.file), size, false, contrast);
 }
@@ -60,23 +61,21 @@ export function stretchContrast(px, amount) {
 // The cut-out photos (photo_cut): the material without its background, the mould of the
 // Material Reveal. Premultiplied like photo_cut/null_photos, so filtering never bleeds the
 // removed background into the edge, and stored bottom row first (v up, as reveal.wgsl reads
-// them, like TouchDesigner).
+// them, like TouchDesigner). Returns { texture, thumbs }.
 export async function loadCutoutTexture(photos, folder = PHOTO_FOLDER, size = 512) {
 	return loadImages(photos.map((p) => `${folder}cutout/${String(p.id).padStart(3, '0')}.webp`), size, true);
 }
 
 // One line of white Helvetica Bold per text, centred on a 1024 x 64 layer, like the text
-// TOP of name_lib and concept_lib. Long texts shrink so they still fit on one line.
+// TOP of name_lib (the hidden name inside a material, reveal.wgsl). Long texts shrink so they still fit on one line.
 // Only the coverage is stored, in the red channel (8 bit): 4x less memory than RGBA and the
 // shaders only need "is there a letter here" (textAt() in sim.wgsl). Bottom row first (v up).
-// Returns { texture, widths }: widths[i] = the measured width 0..1 of text i, as the word
-// shader of TouchDesigner measures it (see concepts.wgsl).
 export function createTextTexture(texts, width = 1024, height = 64) {
 	const canvas = new OffscreenCanvas(width, height);
 	const ctx = canvas.getContext('2d', { willReadFrequently: true });
 	const layer = width * height;
 	const data = new Uint8Array(layer * Math.max(texts.length, 1));
-	const widths = texts.map((text, i) => {
+	texts.forEach((text, i) => {
 		ctx.setTransform(1, 0, 0, -1, 0, height); // flip: row 0 = bottom of the text
 		ctx.clearRect(0, 0, width, height);
 		// fontsizex in points = min(30, width / (characters * 0.75)); 1 pt = 4/3 px
@@ -89,31 +88,13 @@ export function createTextTexture(texts, width = 1024, height = 64) {
 		const px = ctx.getImageData(0, 0, width, height).data;
 		const out = data.subarray(i * layer, (i + 1) * layer);
 		for (let j = 0; j < layer; j++) out[j] = px[j * 4 + 3];
-		return measureWidth(out, width, height);
 	});
-	const texture = arrayTexture(data, width, height, Math.max(texts.length, 1), THREE.RedFormat);
-	return { texture, widths };
+	return arrayTexture(data, width, height, Math.max(texts.length, 1), THREE.RedFormat);
 }
 
-// Width of the text in a layer, 0.25..1: 48 columns, 5 rows around the middle, as the
-// original word shader does per particle.
-function measureWidth(coverage, width, height) {
-	let x0 = 1;
-	let x1 = 0;
-	for (let k = 0; k < 48; k++) {
-		const x = (k + 0.5) / 48;
-		let a = 0;
-		for (let r = 0; r < 5; r++) {
-			const row = Math.min(Math.floor((0.3 + 0.1 * r) * height), height - 1);
-			a = Math.max(a, coverage[row * width + Math.floor(x * width)] / 255);
-		}
-		if (a > 0.2) {
-			x0 = Math.min(x0, x);
-			x1 = Math.max(x1, x);
-		}
-	}
-	return x1 > x0 ? Math.min(Math.max(x1 - x0 + 0.04, 0.25), 1) : 1;
-}
+// Also returns small CPU copies (THUMB x THUMB RGBA per image, top row first, the same pixels
+// the GPU gets), so materials.js can tell which colour a form shows where a hand lands.
+export const THUMB = 64;
 
 async function loadImages(urls, size, premultiplyAndFlip, contrast = 0) {
 	// A texture array needs at least one layer; without it WebGPU fails with an unclear error.
@@ -126,6 +107,7 @@ async function loadImages(urls, size, premultiplyAndFlip, contrast = 0) {
 	if (premultiplyAndFlip) ctx.setTransform(1, 0, 0, -1, 0, size);
 	const layerBytes = size * size * 4;
 	const data = new Uint8Array(layerBytes * urls.length);
+	const thumbs = new Uint8Array(THUMB * THUMB * 4 * urls.length);
 	bitmaps.forEach((bitmap, i) => {
 		ctx.clearRect(0, 0, size, size);
 		ctx.drawImage(bitmap, 0, 0, size, size); // TouchDesigner also stretches to 512 x 512
@@ -140,9 +122,25 @@ async function loadImages(urls, size, premultiplyAndFlip, contrast = 0) {
 			}
 		}
 		data.set(px, i * layerBytes);
+		thumbs.set(thumbnail(px, size, premultiplyAndFlip), i * THUMB * THUMB * 4);
 		bitmap.close();
 	});
-	return arrayTexture(data, size, size, urls.length, THREE.RGBAFormat);
+	return { texture: arrayTexture(data, size, size, urls.length, THREE.RGBAFormat), thumbs };
+}
+
+// THUMB x THUMB nearest-pixel copy, top row first (flipped = the image is stored bottom up)
+function thumbnail(px, size, flipped) {
+	const out = new Uint8Array(THUMB * THUMB * 4);
+	const step = size / THUMB;
+	for (let ty = 0; ty < THUMB; ty++) {
+		const sy = Math.floor((ty + 0.5) * step);
+		const row = flipped ? size - 1 - sy : sy;
+		for (let tx = 0; tx < THUMB; tx++) {
+			const j = (row * size + Math.floor((tx + 0.5) * step)) * 4;
+			out.set(px.subarray(j, j + 4), (ty * THUMB + tx) * 4);
+		}
+	}
+	return out;
 }
 
 function arrayTexture(data, width, height, depth, format) {

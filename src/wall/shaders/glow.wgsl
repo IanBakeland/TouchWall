@@ -5,7 +5,7 @@
 // smooth falloff and a faint glow halo, so particles read as light rather than hard dots;
 // a gentle light from the top-left keeps a hint of volume. No hard edge: neighbouring
 // particles blend into a fluid surface where they are dense and stay separate where they
-// are loose. The material and word particles keep the crisp lit sphere (sprite.wgsl).
+// are loose. The material particles keep the crisp lit sphere (sprite.wgsl).
 //
 // uv    = position inside the sprite quad (0..1)
 // color = the particle colour (rgb + alpha) from the simulation

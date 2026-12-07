@@ -1,4 +1,4 @@
-// What the three particle systems share: GPU state, one compute step per frame, and the
+// What the particle systems share: GPU state, one compute step per frame, and the
 // sprites that draw it.
 //
 // TouchDesigner (geo_particles, geo_reveal, geo_concepts)   here

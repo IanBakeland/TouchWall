@@ -100,16 +100,12 @@ export const connect = {
 // particles; the names related to the materials on the wall come up around them.
 export const concepts = {
 	on: true,              // Concepton
-	points: 150000,        // Conceptpoints  particles (change = reload)
 	textHeight: 0.18,      // Concepttextheight  text height (m)
 	stagger: 1.2,          // Conceptstagger words one by one (s)
-	fadeIn: 2.5,           // Conceptin      fade in (s)
-	fadeOut: 6,            // Conceptout     fade out (s)
-	formTime: 2,           // Conceptformtime  formation time (s)
+	fadeIn: 1.5,           // write in, left to right (s)   (TD Conceptin 2.5: particle fade in)
+	fadeOut: 2.5,          // slide off the wall (s)        (TD Conceptout 6: particle fade out)
 	ambientGap: 9,         // Conceptambientgap   an ambient word every ... (s)
 	ambientLife: 12,       // Conceptambientlife  an ambient word stays ... (s)
-	pointSize: 1.3,        // Conceptpointsize
-	halo: 0.75,            // Namehalo (page "Concepts")  darkening behind dense letters
 };
 
 export const touch = {

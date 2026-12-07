@@ -1,6 +1,7 @@
-// HTML layer on top of the wall: how to join with a phone, and a name tag per phone zone.
-// Not in TouchDesigner (there the phone URL is only in LEESMIJ.txt); added so visitors see
-// that the wall can be steered from a phone, and which zone is theirs.
+// HTML layer on top of the wall: how to join with a phone, a name tag per phone zone and
+// the floating innovation words (words.js). The join text and tags are not in TouchDesigner
+// (there the phone URL is only in LEESMIJ.txt); added so visitors see that the wall can be
+// steered from a phone, and which zone is theirs. TouchDesigner draws the words in particles.
 //
 // Plain DOM instead of drawing text on the GPU: text stays sharp at every size, is
 // readable for screen readers, and costs nothing while it does not change.
@@ -10,15 +11,18 @@ import { renderSVG } from 'uqr';
 
 const TAG_MIN_STRENGTH = 0.02; // below this a fading zone hides its tag
 
+const smooth = (t) => t * t * (3 - 2 * t);
+
 // cfg = shared zone config, read live: tags sit on the zone's edge (cfg.radius, m),
-// not on top of the formation
-export function createOverlay({ canvas, camera, library, cfg }) {
+// not on top of the formation. concepts = innovation names, conceptCfg = config.concepts.
+export function createOverlay({ canvas, camera, library, concepts, cfg, conceptCfg }) {
 	const join = document.querySelector('#join');
 	const joinUrl = document.querySelector('#join-url');
 	const joinText = document.querySelector('#join-text');
 	const joinQr = document.querySelector('#join-qr');
 	const joinCount = document.querySelector('#join-count');
 	const tagLayer = document.querySelector('#tags');
+	const wordLayer = document.querySelector('#words');
 	const point = new THREE.Vector3();
 
 	// one tag per zone slot, created once and reused
@@ -33,6 +37,19 @@ export function createOverlay({ canvas, camera, library, cfg }) {
 			tags[i] = { el, key: '', parts: el.firstChild.children };
 		}
 		return tags[i];
+	}
+
+	// one element per word slot (words.js MAX_WORDS), created once and reused
+	const wordEls = [];
+	function wordEl(i) {
+		if (!wordEls[i]) {
+			const el = document.createElement('div');
+			el.className = 'word';
+			el.style.visibility = 'hidden';
+			wordLayer.append(el);
+			wordEls[i] = el;
+		}
+		return wordEls[i];
 	}
 
 	// wall meters (z = 0) -> page pixels, through the wall camera
@@ -108,6 +125,39 @@ export function createOverlay({ canvas, camera, library, cfg }) {
 				t.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
 			});
 			joinCount.textContent = `${used} / ${slots.length} zones in use`;
+		},
+
+		// Every frame: the floating words (network.update()). A word writes itself in from
+		// left to right (write), and when it leaves slides off the nearest side of the wall,
+		// rising a little and speeding up (leave).
+		updateWords(list) {
+			const rect = canvas.getBoundingClientRect();
+			const m = toScreen(1, 0, rect)[0] - toScreen(0, 0, rect)[0]; // pixels per metre on the wall
+			list.forEach((w, i) => {
+				const el = wordEl(i);
+				const show = w.str > 0;
+				if (el.shown !== show) {
+					el.shown = show;
+					el.style.visibility = show ? 'visible' : 'hidden';
+				}
+				if (!show) return;
+				const name = concepts[w.concept]?.name ?? '';
+				if (el.textContent !== name) el.textContent = name;
+
+				let [x, y] = toScreen(w.x, w.y, rect);
+				const out = w.leave * w.leave * w.leave; // slow start, then away
+				const dir = w.x < 0 ? -1 : 1;
+				const size = conceptCfg.textHeight * w.scale * m;
+				// estimated, not measured: reading offsetWidth here would force a layout per word
+				const halfWidth = size * 0.4 * name.length * 0.5;
+				const toEdge = dir > 0 ? rect.right - x : x - rect.left;
+				x += dir * out * (toEdge + halfWidth + 20);
+				y -= out * m * 0.4;
+				el.style.fontSize = `${size.toFixed(1)}px`;
+				el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+				el.style.setProperty('--write', smooth(Math.min(w.write, 1)).toFixed(3));
+				el.style.opacity = (1 - smooth(Math.max(w.leave - 0.75, 0) / 0.25)).toFixed(3);
+			});
 		},
 	};
 }

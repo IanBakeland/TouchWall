@@ -132,9 +132,8 @@ test('touching a visible word forms that innovation; if it is shown, a close rel
 	let out;
 	for (let i = 0; i < 300; i++) out = words.update(1 / 30, i / 30, [held(0, 5)], wall, cfg);
 	const w = out.find((v) => v.str > 0.5 && v.l2 !== -2);
-	// sample the word where the shader draws it: try points around its centre
-	let cid = -1;
-	for (let dx = -1.5; dx <= 1.5 && cid < 0; dx += 0.1) cid = words.hitConcept(w.x + dx, w.y - 0.1, conceptCfg.textHeight);
+	// the text is centred on (x, y)
+	const cid = words.hitConcept(w.x + 0.2, w.y + 0.05, conceptCfg.textHeight);
 	assert.equal(cid, w.concept);
 	assert.equal(words.bestMaterial(cid, new Set()), cid);
 	const alt = words.bestMaterial(cid, new Set([cid]));
@@ -155,7 +154,7 @@ test('with nobody at the wall an ambient word comes and goes', () => {
 });
 
 test('one tap is enough: the material stays tapHold seconds after the hand left', () => {
-	const network = createNetwork({ library: { ...library, concepts }, wordWidths: [] });
+	const network = createNetwork({ library: { ...library, concepts } });
 	const netCfg = { field, reveal: { ...revealCfg, tapHold: 7 }, connect, concepts: conceptCfg };
 	const slot = (s) => ({ x: 1, y: 0.2, s, vx: 0, vy: 0 });
 	const empty = Array.from({ length: 8 }, () => slot(0));
@@ -190,4 +189,22 @@ test('stretchContrast spreads a white product over the full range, keeps the bac
 	stretchContrast(colour, 1);
 	[...colour.slice(0, 4), ...colour.slice(800, 804)].forEach((v, k) => assert.ok(Math.abs(v - before[k]) <= 25,
 		`a photo that already uses the full range hardly changes (${before[k]} -> ${v})`));
+});
+
+test('a word writes in, and when its material goes it slides away as far as it was written', () => {
+	const words = createWords({ concepts, photos: library.photos, random: seeded(5) });
+	let out;
+	for (let i = 0; i < 30 * 10; i++) out = words.update(1 / 30, i / 30, [held(0, 5)], wall, cfg);
+	const own = out.findIndex((w) => w.own);
+	assert.equal(out[own].write, 1, 'fully written');
+	assert.equal(out[own].leave, 0, 'in place');
+	const steps = [];
+	for (let i = 0; i < 30 * conceptCfg.fadeOut + 5; i++) {
+		out = words.update(1 / 30, 10 + i / 30, [], wall, cfg);
+		steps.push(out[own]);
+	}
+	assert.ok(steps.every((w) => w.write === 1), 'it stays written while it leaves');
+	assert.ok(steps.every((w, k) => k === 0 || w.leave >= steps[k - 1].leave), 'it only moves away');
+	assert.equal(out[own].str, 0, 'gone');
+	assert.equal(words.hitConcept(steps[5].x, steps[5].y, conceptCfg.textHeight), -1, 'a leaving word cannot be touched');
 });

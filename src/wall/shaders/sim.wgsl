@@ -1,4 +1,4 @@
-// Physics shared by every particle system of the wall (web, materials, words), plus the
+// Physics shared by every particle system of the wall (web, materials), plus the
 // helpers they all use. Included through wgslFn(code, [noise, sim]); it has no main function.
 //
 // Port of /project1/particle_field/geo_*/glsl_sim (one identical GLSL POP in each of the
@@ -204,7 +204,7 @@ fn densityAt(tex: texture_2d<f32>, smp: sampler, uv: vec2f) -> f32 {
 	return textureSampleLevel(tex, smp, vec2f(uv.x, 1.0 - uv.y), 0.0).r;
 }
 
-// Text coverage 0..1 of a name or word texture (photos.js keeps it in the red channel).
+// Text coverage 0..1 of a name texture (photos.js keeps it in the red channel).
 fn textAt(tex: texture_2d_array<f32>, smp: sampler, uv: vec2f, layer: f32) -> f32 {
 	return textureSampleLevel(tex, smp, uv, i32(layer + 0.5), 0.0).r;
 }

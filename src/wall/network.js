@@ -6,7 +6,8 @@
 //   script_connect  -> links.js         script_concepts  -> words.js
 //
 // Everything reaches the GPU through one small float texture (like zoneData in zones.js),
-// read with textureLoad(), one column per hand / link / word:
+// read with textureLoad(), one column per hand / link. The words are HTML text (overlay.js):
+// update() returns them.
 // Hand columns 0..REVEAL_HANDS-1 hold touches and phone products (assignColumns()); the
 // rest of rows 0..1 stays empty (photo id -1). Row 2 is per touch slot (it pairs with the
 // touch uniforms).
@@ -15,9 +16,6 @@
 //   row 2  hand k = (vx, vy, 0, 0) (m/s)                      uTouchV
 //   row 3  link k = (x1, y1, x2, y2)                          uLinkA
 //   row 4  link k = (strength, 0, 0, 0)                       uLinkB
-//   row 5  word k = (x, y, strength, concept id)              uWordA
-//   row 6  word k = (hand 1, hand 2, age (s), fade (s))       uWordB
-//   row 7  word k = (measured text width 0..1, 0, 0, 0)       (measured on the CPU, see photos.js)
 
 import * as THREE from 'three/webgpu';
 import { MAX_TOUCHES } from '../shared/config.js';
@@ -26,12 +24,13 @@ import { createLinks } from './links.js';
 import { createWords } from './words.js';
 
 const WIDTH = MAX_TOUCHES;
-const ROWS = 8;
+const ROWS = 5;
 const REVEAL_HANDS = 4; // must match MAX_HANDS in shaders/reveal.wgsl
 const NO_HAND = { x: 0, y: 0, s: 0, pid: -1, age: 0, rel: 0 };
 
-// library = { photos, groups, concepts }, wordWidths[concept id] = text width 0..1
-export function createNetwork({ library, wordWidths }) {
+// library = { photos, groups, concepts },
+// look = { photos, cuts, size }: photo thumbnails (photos.js), to pick the visible material
+export function createNetwork({ library, look }) {
 	const data = new Float32Array(WIDTH * ROWS * 4);
 	const texture = new THREE.DataTexture(data, WIDTH, ROWS, THREE.RGBAFormat, THREE.FloatType);
 	texture.minFilter = THREE.NearestFilter;
@@ -57,7 +56,7 @@ export function createNetwork({ library, wordWidths }) {
 
 		// slots = touch slots (touch.js), phones = zone slots (zones.js), now = wall clock (s),
 		// time = flow time, wall = visible wall {x, y} (m),
-		// cfg = { field, reveal, connect, concepts } (config.js)
+		// cfg = { field, reveal, connect, concepts } (config.js). Returns the floating words.
 		update({ dt, now, time, slots, phones, wall, cfg }) {
 			// a phone's product is formed exactly; a new hand forms the innovation of a word it
 			// touches, else the nearest material
@@ -65,7 +64,7 @@ export function createNetwork({ library, wordWidths }) {
 				if (slot.pid >= 0) return slot.pid;
 				const cid = cfg.concepts.on ? words.hitConcept(x, y, cfg.concepts.textHeight) : -1;
 				if (cid >= 0) return words.bestMaterial(cid, inUse);
-				return nearestPid(x, y, inUse, { field: cfg.field, wall, time, library });
+				return nearestPid(x, y, inUse, { field: cfg.field, wall, time, library, look });
 			};
 			// every tap and every phone product is a hand; the call to touch (invite.js) is
 			// not: it gets no material
@@ -99,12 +98,8 @@ export function createNetwork({ library, wordWidths }) {
 				set(3, k, L.pos);
 				set(4, k, [L.str, 0, 0, 0]);
 			});
-			floating.forEach((w, k) => {
-				set(5, k, [w.x, w.y, w.str, w.concept]);
-				set(6, k, [w.l1, w.l2, w.age, w.fade]);
-				set(7, k, [wordWidths[w.concept] ?? 1, 0, 0, 0]);
-			});
 			texture.needsUpdate = true;
+			return floating;
 		},
 	};
 }

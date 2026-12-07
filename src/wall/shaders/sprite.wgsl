@@ -1,4 +1,4 @@
-// Sprite for the material and word particles: a small, crisp lit sphere times the
+// Sprite for the material particles: a small, crisp lit sphere times the
 // particle colour, so letters and materials stay sharp and readable (the web uses the soft
 // glow.wgsl).
 //

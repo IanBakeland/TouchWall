@@ -1,6 +1,7 @@
 // Innovation network: which innovation names float on the wall, where, and for how long.
-// Port of /project1/particle_field/script_concepts (Particle_Web_v28); the particles that
-// draw the words are in concepts.js + shaders/concepts.wgsl.
+// Port of /project1/particle_field/script_concepts (Particle_Web_v28). TouchDesigner draws
+// the words in particles; here they are plain HTML text (overlay.js) that writes itself in
+// from left to right and slides off the wall when it leaves.
 //
 // Words (concepts.csv): one row per innovation, its name, its group and its title words;
 // concept id == the innovation's own photo id.
@@ -12,22 +13,18 @@
 //               two materials is placed between them
 //   touch       touching a floating word forms exactly that innovation (hitConcept +
 //               bestMaterial, used by materials.js)
-//   leaving     a word whose materials are gone dissolves slowly
+//   leaving     a word whose materials are gone slides away
 //
 // Plain logic without three.js, so it runs (and is tested) in Node too.
 
-import { hashU } from './materials.js';
 import { isHeld } from './links.js';
 
-export const MAX_WORDS = 6;     // must match MAX_WORDS in shaders/concepts.wgsl
+export const MAX_WORDS = 6;     // word slots (one HTML element each)
 const PER_MATERIAL = 2;         // related innovations per material
+const OWN_SCALE = 1.3;          // a material's own name is written larger
 
-// rnd() of concepts.wgsl (its own salt), so word curves here match the shader
-const rndC = (i, salt) =>
-	hashU((Math.imul(i, 0x9e3779b9) ^ hashU((Math.imul(salt, 0x85ebca6b) + 0x13579bd) >>> 0)) >>> 0) / 4294967295;
-
-const newWord = () => ({ x: 0, y: 0, str: 0, on: false, concept: 0, l: [-1, -1], age: 0,
-	ambient: false, own: false, until: 0, delay: 0, offAt: null });
+const newWord = () => ({ x: 0, y: 0, str: 0, on: false, concept: 0, l: [-1, -1],
+	ambient: false, own: false, until: 0, delay: 0, offStr: 0 });
 
 // concepts = library.concepts, photos = library.photos, random = 0..1 generator (tests)
 export function createWords({ concepts, photos, random = Math.random }) {
@@ -87,8 +84,8 @@ export function createWords({ concepts, photos, random = Math.random }) {
 
 			// a material's own name: centred just above its silhouette, inside the wall
 			const ownSpot = ([mx, my], cid) => {
-				const top = H / 2 - cc.textHeight * 1.3 * 1.2;
-				const half = (wordLen(cid) * 1.3) / 2 + 0.1;
+				const top = H / 2 - cc.textHeight * OWN_SCALE * 1.2;
+				const half = (wordLen(cid) * OWN_SCALE) / 2 + 0.1;
 				return [Math.min(Math.max(mx, -W / 2 + half), W / 2 - half), Math.min(my + S * 0.42, top)];
 			};
 
@@ -194,28 +191,26 @@ export function createWords({ concepts, photos, random = Math.random }) {
 			}
 			for (const w of words) if (w.ambient && w.on && (now > w.until || held.length)) w.on = false;
 
-			// --- fade in / out ---
+			// --- write in / slide out ---
 			const up = 1 / Math.max(cc.fadeIn, 0.1);
 			const down = 1 / Math.max(cc.fadeOut, 0.1);
 			for (const w of words) {
-				// remember when a word started to dissolve (drives its break-up)
-				if (w.on) w.offAt = null;
-				else if (w.offAt === null && w.str > 0) w.offAt = now;
+				// how far the word was written when it was let go: it leaves like that
+				if (w.on) w.offStr = 0;
+				else if (!w.offStr && w.str > 0) w.offStr = w.str;
 				if (w.on) {
 					w.delay = Math.max(0, w.delay - dt);
-					if (w.delay <= 0) {
-						w.str = Math.min(1, w.str + dt * up);
-						w.age += dt;
-					}
+					if (w.delay <= 0) w.str = Math.min(1, w.str + dt * up);
 				} else {
 					w.str = Math.max(0, w.str - dt * down);
-					w.age += dt;
 					if (w.str <= 0) w.l = [-1, -1];
 				}
 				// links only while their material is still held
 				if (w.on) w.l = w.l.map((s) => (held.includes(s) || s === -2 ? s : -1));
 			}
 
+			// write = how much of the text is written (0..1, left to right),
+			// leave = how far it slid away (0 = in place, 1 = gone)
 			return words.map((w) => ({
 				x: w.x,
 				y: w.y,
@@ -223,20 +218,24 @@ export function createWords({ concepts, photos, random = Math.random }) {
 				concept: w.concept,
 				l1: w.l[0],
 				l2: w.l[1],
-				age: w.age,
-				fade: !w.on && w.offAt !== null && w.str > 0 ? now - w.offAt : 0,
+				own: w.own,
+				scale: w.own ? OWN_SCALE : 1,
+				write: w.on ? w.str : w.offStr,
+				leave: !w.on && w.offStr > 0 ? 1 - w.str / w.offStr : 0,
 			}));
 		},
 
-		// Concept id of a visible word touched at (x, y), or -1. The word dissolves into the
-		// innovation that forms there. textHeight = config.concepts.textHeight.
+		// Concept id of a visible word touched at (x, y), or -1: the distance to the word's
+		// text box (centred on x, y). The word leaves and its innovation forms there.
+		// textHeight = config.concepts.textHeight.
 		hitConcept(x, y, textHeight, reach = 0.45) {
 			let best = reach;
 			let bestK = -1;
 			words.forEach((w, k) => {
-				if (w.str < 0.05) return; // any word you can still see, also while it fades
-				const d = Math.min(...wordPoints(k, w, textHeight * 0.36 * concepts[w.concept].name.length)
-					.map(([px, py]) => Math.hypot(x - px, y - py)));
+				if (!w.on || w.str < 0.05) return; // a word that is sliding away is not there any more
+				const h = textHeight * (w.own ? OWN_SCALE : 1);
+				const half = (h * 0.36 * concepts[w.concept].name.length) / 2;
+				const d = Math.hypot(Math.max(Math.abs(x - w.x) - half, 0), Math.max(Math.abs(y - w.y) - h / 2, 0));
 				if (d < best) { best = d; bestK = k; }
 			});
 			if (bestK < 0) return -1;
@@ -256,28 +255,6 @@ export function createWords({ concepts, photos, random = Math.random }) {
 			return pool.length ? pool[Math.floor(random() * pool.length)] : ranked[0];
 		},
 	};
-}
-
-// Points along the current text of word slot k, as concepts.wgsl moves it.
-function wordPoints(slot, w, len) {
-	const wk = slot * 7 + w.concept * 13;
-	const ang = (rndC(wk, 70) - 0.5) * 0.7;
-	const dx = Math.cos(ang);
-	const dy = Math.sin(ang);
-	const Lp = 3.2;
-	const A = [w.x - (dx * Lp) / 2, w.y - (dy * Lp) / 2];
-	const D = [w.x + (dx * Lp) / 2, w.y + (dy * Lp) / 2];
-	const b1 = (rndC(wk, 71) - 0.5) * 0.8;
-	const b2 = (rndC(wk, 72) - 0.5) * 0.8;
-	const B = [A[0] + (D[0] - A[0]) * 0.33 - dy * b1, A[1] + (D[1] - A[1]) * 0.33 + dx * b1];
-	const C = [A[0] + (D[0] - A[0]) * 0.66 - dy * b2, A[1] + (D[1] - A[1]) * 0.66 + dx * b2];
-	const prog = 0.5 + 0.3 * Math.sin(w.age * 0.11 - 1.5708);
-	return Array.from({ length: 9 }, (_, k) => {
-		const u = Math.min(Math.max(prog + (k / 8 - 0.5) * (len / Lp), 0), 1);
-		const v = 1 - u;
-		const bez = (i) => v ** 3 * A[i] + 3 * v * v * u * B[i] + 3 * v * u * u * C[i] + u ** 3 * D[i];
-		return [bez(0), bez(1) - 0.1]; // measured in TouchDesigner: letters sit ~10 cm lower
-	});
 }
 
 const maxBy = (list, f) => list.reduce((best, p) => {
