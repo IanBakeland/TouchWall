@@ -41,6 +41,13 @@ export function createNetwork({ library, wordWidths }) {
 	const materials = createMaterials(REVEAL_HANDS);
 	const columns = new Array(REVEAL_HANDS).fill(null);
 	let hands = [];
+	// One touch is enough: every touch is a "tap" that stays tapHold seconds after the hand
+	// left, at the spot where it was. A tap per touch, not per slot: a slot freed by a lifted
+	// hand can carry a new touch elsewhere while the old material still stands.
+	const taps = new Map(); // tap id -> { x, y, until }
+	const slotTap = new Array(MAX_TOUCHES).fill(-1);
+	const prevS = new Array(MAX_TOUCHES).fill(0);
+	let nextTap = 0;
 	const links = createLinks();
 	const words = createWords({ concepts: library.concepts, photos: library.photos });
 	const set = (row, col, values) => data.set(values, (row * WIDTH + col) * 4);
@@ -60,11 +67,20 @@ export function createNetwork({ library, wordWidths }) {
 				if (cid >= 0) return words.bestMaterial(cid, inUse);
 				return nearestPid(x, y, inUse, { field: cfg.field, wall, time, library });
 			};
-			// every touch and every phone product is a hand; the call to touch (invite.js) is
+			// every tap and every phone product is a hand; the call to touch (invite.js) is
 			// not: it gets no material
+			slots.forEach((sl, i) => {
+				if (sl.s > 0 && prevS[i] <= 0) slotTap[i] = -1;   // a new touch: a new tap
+				const holding = sl.s > 0 && sl.s >= prevS[i];      // fading out = the hand left
+				if (holding && !sl.invite) {
+					if (!taps.has(slotTap[i])) slotTap[i] = nextTap++;
+					taps.set(slotTap[i], { x: sl.x, y: sl.y, until: now + cfg.reveal.tapHold });
+				}
+				prevS[i] = sl.s;
+			});
+			for (const [id, tap] of taps) if (now > tap.until) taps.delete(id);
 			const sources = [
-				...slots.flatMap((sl, i) => (sl.s > 0 && !sl.invite
-					? [{ key: `t${i}`, x: sl.x, y: sl.y, s: sl.s, pid: -1 }] : [])),
+				...[...taps].map(([id, t]) => ({ key: `t${id}`, x: t.x, y: t.y, s: 1, pid: -1 })),
 				...phones.flatMap((z) => (z.s > 0 && z.product >= 0
 					? [{ key: `p${z.slot}:${z.product}`, x: z.x, y: z.y, s: z.s, pid: z.product }] : [])),
 			];

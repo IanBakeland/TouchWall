@@ -74,6 +74,8 @@ export const reveal = {
 	travel: 1,             // Revealtravel   travel time of one particle (s); TD 1.8
 	reach: 2.2,            // Revealreach    reach into the web (m)
 	release: 4.5,          // Revealrelease  release time (s)
+	tapHold: 7,            // (not in TD)    one touch is enough: the material stays this long
+	                       // after the hand left (s), then flows back; 0 = only while touched
 	organic: 0.6,          // Revealorganic  organic movement
 	density: 0.35,         // Revealdensity  density variation
 	hidden: 0.06,          // Revealhidden   share of particles that now and then spell the name

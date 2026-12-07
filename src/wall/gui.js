@@ -46,6 +46,7 @@ export function createGui({ field, physics, reveal, connect, concepts, touch, zo
 	mat.add(reveal, 'tremble', 0, 0.03).name('Trembling (m)');
 	mat.add(reveal, 'pointSize', 0.5, 6).name('Point Size (px)');
 	mat.add(reveal, 'formTime', 0.5, 15).name('Formation Time (s)');
+	mat.add(reveal, 'tapHold', 0, 30, 0.5).name('Stay After Touch (s)');
 	mat.add(reveal, 'travel', 0.2, 6).name('Travel Time (s)');
 	mat.add(reveal, 'reach', 0, 5).name('Reach Into Web (m)');
 	mat.add(reveal, 'release', 0.5, 15).name('Release Time (s)');
