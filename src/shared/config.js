@@ -50,6 +50,10 @@ export const field = {
 	warmth: 0.04,          // Warmth
 	exposure: 0.1,         // Exposure
 	bloom: 0.35,           // Bloom          glow around bright particles (bloom_level opacity)
+	photoBackground: 0.35, // (not in TD)    brightness of a photo's background next to its product
+	                       //                (cut-out), so white products show; 1 = as in TD
+	photoContrast: 1,      // (not in TD)    stretch every photo's product tones to the full
+	                       //                range, 0 = as is, 1 = full (change = page reload)
 };
 
 // Physics on top of the spring (page "Physics"). Each particle system uses its own share,

@@ -86,6 +86,7 @@ export function createGui({ field, physics, reveal, connect, concepts, touch, zo
 	colour.add(field, 'warmth', -0.2, 0.2).name('Colour Warmth');
 	colour.add(field, 'exposure', -0.5, 0.8).name('Exposure');
 	colour.add(field, 'bloom', 0, 1).name('Bloom');
+	colour.add(field, 'photoBackground', 0, 1).name('Photo Background');
 
 	const hand = gui.addFolder('Touch');
 	hand.add(touch, 'radius', 0.1, 1.5).name('Radius (m)');

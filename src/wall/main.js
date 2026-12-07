@@ -154,7 +154,7 @@ async function init() {
 	if (mouseOnly) showMessage('Loading photos…');
 	const library = await fetchLibrary();
 	const [photoTexture, cutTexture, concepts] = await Promise.all([
-		loadPhotoTexture(library.photos),
+		loadPhotoTexture(library.photos, { contrast: field.photoContrast }),
 		loadCutoutTexture(library.photos),
 		fetchConcepts(),
 	]);
@@ -185,7 +185,7 @@ async function init() {
 	};
 	const wallTexture = compositor.wallTexture;
 	const zoneTexture = zones.texture;
-	const particles = createParticles({ count, photoTexture, zoneTexture, shared });
+	const particles = createParticles({ count, photoTexture, cutTexture, zoneTexture, shared });
 	const reveal = createReveal({ count: revealConfig.points, cutTexture, nameTexture: names.texture, wallTexture, zoneTexture, shared });
 	const conceptLayer = createConcepts({ count: conceptConfig.points, wordTexture: words.texture, wallTexture, zoneTexture, shared });
 	// one scene per layer: they are rendered into separate images (compositor.js)

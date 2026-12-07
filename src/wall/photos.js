@@ -12,8 +12,49 @@ import { PHOTO_FOLDER } from '../shared/library.js';
 // size = 512: the resolution of photo_lib/moviefilein_loader. 213 layers of 512 x 512 RGBA
 // are ~223 MB of GPU memory; 1024 would need ~890 MB.
 // Rows stay top-down: particles.wgsl flips v in photo().
-export async function loadPhotoTexture(photos, folder = PHOTO_FOLDER, size = 512) {
-	return loadImages(photos.map((p) => folder + p.file), size, false);
+// contrast = config.field.photoContrast (see stretchContrast()).
+export async function loadPhotoTexture(photos, { folder = PHOTO_FOLDER, size = 512, contrast = 0 } = {}) {
+	return loadImages(photos.map((p) => folder + p.file), size, false, contrast);
+}
+
+// White products on a white studio background have all their tones between light grey and
+// white: in the web they read as a flat grey cloud. This stretches each photo's product
+// tones (the 2nd..98th percentile of brightness, ignoring the white background) to the full
+// range, at most 3x, mixed in by `amount` (0..1). Photos that already use the full range
+// hardly change. Not in TouchDesigner. px = RGBA bytes of one photo, changed in place.
+export function stretchContrast(px, amount) {
+	if (amount <= 0) return;
+	const hist = new Uint32Array(256);
+	let n = 0;
+	for (let j = 0; j < px.length; j += 16) { // every 4th pixel is plenty for the statistics
+		const r = px[j];
+		const g = px[j + 1];
+		const b = px[j + 2];
+		const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+		const mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+		if (mx >= 245 && mx - mn <= 12) continue; // the studio background
+		hist[(0.299 * r + 0.587 * g + 0.114 * b + 0.5) | 0]++;
+		n++;
+	}
+	if (n < 25) return; // (almost) nothing but background
+	const level = (q) => {
+		let sum = 0;
+		for (let v = 0; v < 256; v++) if ((sum += hist[v]) >= q * n) return v;
+		return 255;
+	};
+	let lo = level(0.02);
+	const hi = level(0.98);
+	// at most 3x: a narrower range is widened mostly on the side with room, so a light photo
+	// gains depth downwards and its whites stay white (a dark photo the other way round)
+	const width = Math.max(hi - lo, 85);
+	lo -= (width - (hi - lo)) * ((lo + hi) / 2 / 255);
+	const lut = new Uint8ClampedArray(256); // per byte value: 256 sums instead of 786 000
+	for (let v = 0; v < 256; v++) lut[v] = v + (Math.min(Math.max(((v - lo) * 255) / width, 0), 255) - v) * amount;
+	for (let j = 0; j < px.length; j += 4) {
+		px[j] = lut[px[j]];
+		px[j + 1] = lut[px[j + 1]];
+		px[j + 2] = lut[px[j + 2]];
+	}
 }
 
 // The cut-out photos (photo_cut): the material without its background, the mould of the
@@ -74,7 +115,7 @@ function measureWidth(coverage, width, height) {
 	return x1 > x0 ? Math.min(Math.max(x1 - x0 + 0.04, 0.25), 1) : 1;
 }
 
-async function loadImages(urls, size, premultiplyAndFlip) {
+async function loadImages(urls, size, premultiplyAndFlip, contrast = 0) {
 	// A texture array needs at least one layer; without it WebGPU fails with an unclear error.
 	if (!urls.length) throw new Error('photos.csv lists no photos');
 
@@ -89,6 +130,7 @@ async function loadImages(urls, size, premultiplyAndFlip) {
 		ctx.clearRect(0, 0, size, size);
 		ctx.drawImage(bitmap, 0, 0, size, size); // TouchDesigner also stretches to 512 x 512
 		const px = ctx.getImageData(0, 0, size, size).data; // straight (not premultiplied) alpha
+		stretchContrast(px, contrast);
 		if (premultiplyAndFlip) {
 			for (let j = 0; j < px.length; j += 4) {
 				const a = px[j + 3];

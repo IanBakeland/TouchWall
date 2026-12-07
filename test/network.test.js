@@ -11,6 +11,8 @@ import { field, connect, concepts as conceptCfg, reveal as revealCfg } from '../
 import { assignColumns, createMaterials, hashU, nearestPid } from '../src/wall/materials.js';
 import { createLinks, MAX_LINKS } from '../src/wall/links.js';
 import { createWords, MAX_WORDS } from '../src/wall/words.js';
+import { createNetwork } from '../src/wall/network.js';
+import { stretchContrast } from '../src/wall/photos.js';
 
 const read = (f) => readFileSync(new URL(`../public/photos/${f}`, import.meta.url), 'utf8');
 const library = parseLibrary(read('photos.csv'), read('groups.csv'));
@@ -150,4 +152,42 @@ test('with nobody at the wall an ambient word comes and goes', () => {
 	}
 	assert.ok(seen);
 	assert.ok(out.filter((w) => w.str > 0).length <= 2, 'at most two at once');
+});
+
+test('one tap is enough: the material stays tapHold seconds after the hand left', () => {
+	const network = createNetwork({ library: { ...library, concepts }, wordWidths: [] });
+	const netCfg = { field, reveal: { ...revealCfg, tapHold: 7 }, connect, concepts: conceptCfg };
+	const slot = (s) => ({ x: 1, y: 0.2, s, vx: 0, vy: 0 });
+	const empty = Array.from({ length: 8 }, () => slot(0));
+	const step = (now, s) => {
+		network.update({ dt: 0.1, now, time: 100, slots: [slot(s), ...empty.slice(1)], phones: [], wall, cfg: netCfg });
+		const d = network.texture.image.data; // row 0, column 0 = (x, y, strength, photo id)
+		return { s: d[2], pid: d[3] };
+	};
+	assert.ok(step(0, 0.1).pid >= 0, 'a material from the first touch frame');
+	step(0.2, 0.15);                       // a short tap: the hand is gone again
+	let h = step(0.3, 0.05);               // fading out
+	assert.equal(h.s, 1, 'the material stays');
+	h = step(7.1, 0);
+	assert.ok(h.pid >= 0 && h.s === 1, 'still there just before the 7 s are up');
+	h = step(7.4, 0);
+	assert.equal(h.s, 0, 'then it lets go and flows back');
+});
+
+test('stretchContrast spreads a white product over the full range, keeps the background', () => {
+	const px = new Uint8ClampedArray([200, 200, 200, 255, 240, 240, 240, 255, 255, 255, 255, 255]);
+	// enough product pixels for the statistics: repeat the two product greys
+	const many = new Uint8ClampedArray(4 * 400); // half 200 grey, half 240 grey
+	for (let j = 0; j < many.length; j += 4) many.set(j < 800 ? [200, 200, 200, 255] : [240, 240, 240, 255], j);
+	stretchContrast(many, 1);
+	assert.ok(many[0] < 140, `the darker grey becomes clearly darker, got ${many[0]}`);
+	assert.ok(many[800] > 225, `the light grey stays light, got ${many[800]}`);
+	stretchContrast(px, 1); // too few product pixels: unchanged
+	assert.deepEqual([...px.slice(0, 3)], [200, 200, 200]);
+	const colour = new Uint8ClampedArray(4 * 400);
+	for (let j = 0; j < colour.length; j += 4) colour.set(j < 800 ? [5, 10, 30, 255] : [250, 235, 200, 255], j);
+	const before = [...colour.slice(0, 4), ...colour.slice(800, 804)];
+	stretchContrast(colour, 1);
+	[...colour.slice(0, 4), ...colour.slice(800, 804)].forEach((v, k) => assert.ok(Math.abs(v - before[k]) <= 25,
+		`a photo that already uses the full range hardly changes (${before[k]} -> ${v})`));
 });

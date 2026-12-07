@@ -24,7 +24,7 @@
 //   sim    = (frame time, response speed, damping, orbit strength)
 //   phys   = (fluid flow, repulsion, hand wake, time): physics on top of the spring
 //   view   = (camera x, camera y, wall width, wall height), for the density lookups
-//   misc   = (point size (px), edge fray, Material Reveal on 0/1, unused)
+//   misc   = (point size (px), edge fray, Material Reveal on 0/1, photo background brightness)
 //   stream = (filaments per hand, particles in filaments, filament speed, filament glow)
 //   touchA = touches 0..3, touchB = touches 4..7, one column each: (x, y, strength, radius)
 //   zoneData = small float texture (see zones.js), read with textureLoad:
@@ -35,6 +35,8 @@
 //   hands  = per-frame hand data (network.js), read with textureLoad:
 //              row 2 = hand velocity, rows 3 / 4 = the bridges between two people
 //   photos = 2D texture array, layer = photo id (photos.csv order)
+//   cut    = the cut-out photos (photos.js, v up): only their alpha is read, to tell the
+//            product from its background (matCol())
 //   folds  = fold texture from folds.wgsl (r = light, g = height), v up
 //   density = last frame's blurred particle density (compositor.js), for the repulsion
 // Output columns: 0 = (position, size), 1 = (velocity, blobW), 2 = colour, 3 = unused.
@@ -64,6 +66,8 @@ fn particleStep(
 	hands: texture_2d<f32>,
 	photos: texture_2d_array<f32>,
 	photosSampler: sampler,
+	cut: texture_2d_array<f32>,
+	cutSampler: sampler,
 	folds: texture_2d<f32>,
 	foldsSampler: sampler,
 	density: texture_2d<f32>,
@@ -214,11 +218,11 @@ fn particleStep(
 
 	let fc = forms[chosen];
 	let uv = mirrorUV(0.5 + toLocal(fc, p0) / (2.0 * PHOTO_SPAN));
-	var col = photoCol(photos, photosSampler, uv, formPid(fc, id, 30u, seed, ctx, zoneData));
+	var col = photoCol(photos, photosSampler, cut, cutSampler, uv, formPid(fc, id, 30u, seed, ctx, zoneData), misc.w);
 	if (alt != chosen) {
 		let fa = forms[alt];
 		let uvA = mirrorUV(0.5 + toLocal(fa, p0) / (2.0 * PHOTO_SPAN));
-		let colA = photoCol(photos, photosSampler, uvA, formPid(fa, id, 31u, seed, ctx, zoneData));
+		let colA = photoCol(photos, photosSampler, cut, cutSampler, uvA, formPid(fa, id, 31u, seed, ctx, zoneData), misc.w);
 		// light touch: mixing photos greys them
 		col = mix(col, colA, vec3f(0.15 * wAlt / (wts[chosen] + wAlt)));
 	}
@@ -316,7 +320,7 @@ fn particleStep(
 				let tp = vec3f(Z.xy + rel, 0.0);
 				pos3 = mix(pos3, tp, vec3f(e));
 				shadeP = mix(shadeP, tp.xy, vec2f(e));
-				let tc = photo(photos, photosSampler, fp.tuv, zpid).rgb;
+				let tc = matCol(photos, photosSampler, cut, cutSampler, fp.tuv, zpid, misc.w);
 				// edge particles keep more of their own colour: the product bleeds into the
 				// surrounding material instead of ending on a line
 				col = mix(col, tc, vec3f(e * (1.0 - select(0.5, 0.85, hasProd) * fp.fringe)));
@@ -378,7 +382,7 @@ fn particleStep(
 			let vis = smoothstep(0.0, 0.12, fil.u) * (1.0 - smoothstep(0.82, 1.0, fil.u));
 			pos3 = mix(pos3, fil.p, vec3f(ee));
 			// slightly luminous: a lighter tint of the material under the hand
-			let mc = photo(photos, photosSampler, fil.tuv, tpid).rgb;
+			let mc = matCol(photos, photosSampler, cut, cutSampler, fil.tuv, tpid, misc.w);
 			let glow = mix(mc, vec3f(1.0), vec3f(stream.w * 0.6)) * (1.0 + 0.35 * stream.w);
 			col = mix(col, glow, vec3f(ee));
 			alpha = mix(alpha, 0.9 * vis * mix(0.45, 1.0, fil.ue), ee);
@@ -424,7 +428,7 @@ fn particleStep(
 			shadeP = mix(shadeP, tp.xy, vec2f(e));
 			// colours cross over gradually; the loose fringe keeps part of the surroundings
 			let ce = e * (1.0 - 0.6 * fp.fringe);
-			let tc = photo(photos, photosSampler, fp.tuv, tpid).rgb;
+			let tc = matCol(photos, photosSampler, cut, cutSampler, fp.tuv, tpid, misc.w);
 			col = mix(col, tc, vec3f(ce));
 			alpha = mix(alpha, targetAlpha, e);
 			size = mix(size, targetSize, e);
@@ -614,17 +618,33 @@ fn photo(tex: texture_2d_array<f32>, smp: sampler, uv: vec2f, pid: f32) -> vec4f
 // flat white areas read as dull, empty patches on the wall. Where the photo is near-white
 // and colourless, read closer to the photo's centre (where the product is) instead; if it
 // is still white there, keep it but much dimmer, so the wall stays rich in colour.
-fn photoCol(tex: texture_2d_array<f32>, smp: sampler, uvIn: vec2f, pid: f32) -> vec3f {
+fn photoCol(tex: texture_2d_array<f32>, smp: sampler, cut: texture_2d_array<f32>, cutSmp: sampler,
+            uvIn: vec2f, pid: f32, bg: f32) -> vec3f {
 	var uv = uvIn;
 	var c = photo(tex, smp, uv, pid).rgb;
 	for (var k = 0; k < 2; k++) {
 		if (!isBlank(c)) {
-			return c;
+			break;
 		}
 		uv = 0.5 + (uv - 0.5) * 0.5;
 		c = photo(tex, smp, uv, pid).rgb;
 	}
-	return select(c, c * 0.45, isBlank(c));
+	return select(c, c * 0.45, isBlank(c)) * productMask(cut, cutSmp, uv, pid, bg);
+}
+
+// Photo colour of a product formation, with its background dimmed (productMask()).
+fn matCol(tex: texture_2d_array<f32>, smp: sampler, cut: texture_2d_array<f32>, cutSmp: sampler,
+          uv: vec2f, pid: f32, bg: f32) -> vec3f {
+	return photo(tex, smp, uv, pid).rgb * productMask(cut, cutSmp, uv, pid, bg);
+}
+
+// 1 on the product, `bg` on its background. A white product on a white studio background
+// otherwise reads as one flat white cloud; with the background darker its shape shows.
+// The cut-out (same framing as the photo, stored v up) knows where the product is.
+// Not in TouchDesigner (bg = 1 gives the original colours).
+fn productMask(cut: texture_2d_array<f32>, smp: sampler, uv: vec2f, pid: f32, bg: f32) -> f32 {
+	let a = textureSampleLevel(cut, smp, uv, i32(pid + 0.5), 0.0).a;
+	return mix(bg, 1.0, a);
 }
 
 // near-white and colourless (studio background)

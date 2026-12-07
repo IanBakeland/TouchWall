@@ -20,10 +20,10 @@ export const sim = wgsl(simCode);
 const particleStep = wgslFn(particleCode, [noise, sim]);
 const glow = wgslFn(glowCode);
 
-// count = number of particles, photoTexture = photo library (photos.js),
+// count = number of particles, photoTexture = photo library, cutTexture = cut-outs (photos.js),
 // zoneTexture = zone + group data (zones.js), shared = what every particle system reads
 // (main.js): uniforms { view, touchA, touchB }, the hand data and the density texture
-export function createParticles({ count, photoTexture, zoneTexture, shared }) {
+export function createParticles({ count, photoTexture, cutTexture, zoneTexture, shared }) {
 	// one uniform per vec4 of the GLSL originals (see the header of particles.wgsl)
 	const u = {
 		wall: uniform(new THREE.Vector4()),
@@ -39,6 +39,7 @@ export function createParticles({ count, photoTexture, zoneTexture, shared }) {
 	};
 
 	const photos = texture(photoTexture);
+	const cut = texture(cutTexture);
 	const folds = createFolds(noise);
 	const foldTex = texture(folds.texture);
 
@@ -52,6 +53,8 @@ export function createParticles({ count, photoTexture, zoneTexture, shared }) {
 			hands: shared.hands,
 			photos,
 			photosSampler: photos, // wgslFn needs the same texture node for the texture and its sampler
+			cut,
+			cutSampler: cut,
 			folds: foldTex,
 			foldsSampler: foldTex,
 			density: shared.density,
@@ -84,7 +87,7 @@ export function createParticles({ count, photoTexture, zoneTexture, shared }) {
 			u.vol.value.set(0, f.depthFog, camDistance, f.shading);
 			u.sim.value.set(dt, f.response, f.damping, f.orbit);
 			u.phys.value.set(ph.flow, ph.repulsion, ph.wake, time);
-			u.misc.value.set(f.pointSize, f.edgeFray, revealOn ? 1 : 0, 0);
+			u.misc.value.set(f.pointSize, f.edgeFray, revealOn ? 1 : 0, f.photoBackground);
 			u.stream.value.set(f.filaments, f.streamAmount, f.streamSpeed, f.filamentGlow);
 			restart = false;
 		},
