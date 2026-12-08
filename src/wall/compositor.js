@@ -120,9 +120,13 @@ export function createCompositor({ renderer, cutTexture, conceptTexture, hands }
 		densityTexture: densityRT.texture,
 		renderPipeline,
 
-		// width, height = drawing buffer size in pixels
+		// width, height = size of the finished image in pixels (the canvas, or the portal's texture)
 		resize(width, height) {
 			for (const rt of [wallRT, gradeRT, revealRT, wordsRT]) rt.setSize(width, height);
+			// a fixed size (not the canvas's): the portal renders the wall into a texture of its own size
+			composed.width = width;
+			composed.height = height;
+			composed.setSize(width, height);
 			const scale = viewConfig.renderWidth / width;
 			wordsBlur.resolutionScale = scale;
 			bloom.resolutionScale = scale;
