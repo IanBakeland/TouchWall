@@ -50,7 +50,8 @@ export function createBridge({ device = '', fake = false, calibration = CALIBRAT
 	// Keep reading; on any error (unplugged, no answer) report it and retry, so replugging just works.
 	async function readLidar() {
 		while (!stopped) {
-			const path = device || findPort();
+			// a failing port search counts as "not found": the loop must keep running
+			const path = device || (await findPort().catch(() => null));
 			if (!path) publish({ error: 'no lidar found: plug it in with the USB-A cable' });
 			else {
 				try {

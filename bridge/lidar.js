@@ -36,8 +36,14 @@ export function parseNode(b, i = 0) {
 	};
 }
 
-// Match the usual USB-serial adapter names on macOS (cu.*) and Linux (ttyUSB*).
-export function findPort() {
+// Match the usual USB-serial adapter names on macOS (cu.*) and Linux (ttyUSB*). Windows has no
+// /dev: there serialport lists the COM ports, and the lidar is the one with the Silicon Labs
+// CP2102N chip (USB vendor id 10C4).
+export async function findPort() {
+	if (process.platform === 'win32') {
+		const { SerialPort } = await import('serialport');
+		return (await SerialPort.list()).find((p) => /^10c4$/i.test(p.vendorId ?? ''))?.path ?? null;
+	}
 	const names = readdirSync('/dev').filter((n) => /^(cu\.usbserial|cu\.SLAB_USBtoUART|ttyUSB)/.test(n));
 	return names.length ? `/dev/${names.sort()[0]}` : null;
 }
@@ -174,9 +180,9 @@ export async function openLidar(path, SerialPort) {
 
 // ─── Hardware check ───
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-	const path = findPort();
+	const path = await findPort();
 	if (!path) {
-		console.error('no lidar port found (/dev/cu.usbserial-*); use the USB-A cable');
+		console.error('no lidar port found (/dev/cu.usbserial-*, or a CP2102N COM port); use the USB-A cable');
 		process.exit(1);
 	}
 	const lidar = await openLidar(path);
