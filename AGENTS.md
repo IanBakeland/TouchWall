@@ -6,7 +6,7 @@ anyone changing the code. Read [README.md](README.md) and [DESIGN.md](DESIGN.md)
 ## 1. What this is
 
 The A@W Materiaalmuur particle wall (Three.js WebGPU, a port of the designer's TouchDesigner
-project `Particle_Web_v28.toe`: a web of 400 000 particles, material reveals, innovation
+project `Particle_Web_Final.toe`: a web of 400 000 particles, material reveals, innovation
 words and bridges between hands) with a **Slamtec RPLIDAR C1** as its input: visitors touch a real
 7 × 3 m wall. Phones can also steer zones through a QR code. It runs unattended at public
 events, so reliability beats features.
@@ -23,12 +23,12 @@ RPLIDAR C1 ─USB─► bridge/lidar.js ─► bridge/server.js (inside the Vite
     src/lidar/pipeline.js   detect.js → tracker.js → calibrator → [{ id, x, y }] in 0..1
   src/wall/main.js        flow: setup → calibrate → verify → live; passes touches on
     src/wall/touch.js       setLidar(): 0..1 → wall metres → slots {x, y, s, r, vx, vy} (TD logic)
-      src/wall/network.js     touches + phone products → 4 reveal hands (assignColumns) →
-                              materials.js + links.js → hand data texture (8 × 5);
-                              words.js → returned words → overlay.js (HTML text)
+      src/wall/network.js     taps + phone products → materials.js (4 anchored slots) +
+                              links.js + words.js → hand data texture (8 × 7)
       src/wall/particles.js   web          → shaders/particles.wgsl ┐ both: touchA/touchB uniforms,
       src/wall/reveal.js      materials    → shaders/reveal.wgsl    ┘ hand data, physics in sim.wgsl
-      src/wall/compositor.js  grade → material layer → bloom; density image for the physics
+      src/wall/compositor.js  grade → words (shaders/words.wgsl) → material over words → halo
+                              → bloom; density image for the physics
   src/ops/ops.js          operator screens on a 2D canvas, reads lidar state only
 Phones → AAW_QR_Site (online) or phone.html (local) → server/hub.js (local Vite plugin, or worker/index.js online) → zones.js
 ```
@@ -58,7 +58,8 @@ particle canvas). `main.js` passes it to `touch.setLidar()` while the stage is `
 | `src/ops/` | Operator screens and debug panel |
 | `src/wall/` | Particle wall. `main.js` holds the application flow, keys and the frame order. |
 | `src/wall/materials.js`, `links.js`, `words.js` | Pure (no Three.js): which material each hand shows, bridges, innovation words. Tested in `network.test.js`. |
-| `src/wall/network.js` | Writes hands and links into the hand data texture, one column each (row layout in its header); returns the words for `overlay.js` |
+| `src/wall/network.js` | Writes materials, links and words into the hand data texture, one column each (row layout in its header) |
+| `src/wall/overlay.js` | HTML on top: phone join card with the QR code, zone tags (not in TD) |
 | `src/wall/compositor.js` | Render targets and the output chain; mirrors the TOP chain of `/project1/particle_field` |
 | `src/shared/` | Config (also imported by Node), library CSV, phone API address |
 | `worker/`, `wrangler.toml` | Cloudflare Worker for phones online (existing deployment) |
@@ -88,7 +89,7 @@ If you could not do the browser or hardware check, say so.
 
 1. **The particle shaders and simulation do not change for input work.** LiDAR touches enter
    through `touch.setLidar()` and the existing slot logic. The shaders follow the designer's
-   `Particle_Web_v28.toe` (ported at the user's request; a newer TD file is ported the same
+   `Particle_Web_Final.toe` (ported at the user's request; a newer TD file is ported the same
    way, not mixed by hand). Shader rules from ThreeToTouchDesigner still apply: WGSL is a
    line-by-line TD port, keep names, constants and hash salts (`hashU` in `materials.js`
    must give the same numbers as the shader); the main function stays first in each
@@ -178,7 +179,7 @@ If you could not do the browser or hardware check, say so.
 | A compute pipeline is "invalid" with no useful message | Compile the generated WGSL yourself: `device.createShaderModule({ code })` + `getCompilationInfo()`. Typical: a WGSL reserved word as a name (`from`, `target`, …), or `textureSample` after a branch (sample everything first). |
 | Material, name or word upside down | Cut-outs and text arrays are stored bottom row first (v up); render targets have v = 0 at the top: `wallTex()` / `densityAt()` in `sim.wgsl` flip it. |
 | Materials or words do nothing, web does | *Material Reveal* / *Innovation* off in the panel (the reveal's compute is skipped entirely). |
-| A touch on a colour gives a material of another colour | `nearestPid()` in `materials.js` mirrors `makeForm()`, `formPid()` and `photoCol()` of `particles.wgsl` on 64 px thumbnails: change those shader functions and the mirror together. |
+| A touch on a colour gives a material of another colour | `matchPid()` compares `colors.csv` with `webColour()`, which mirrors `makeForm()`, `formPid()` and `photoCol()` of `particles.wgsl` on 64 px thumbnails: change those shader functions and the mirror together. `words.js` uses `webForm()` too (ambient words timed to the clouds). |
 | WGSL / colour / phone pitfalls | See the table in ThreeToTouchDesigner's AGENTS.md §10; all still apply. |
 
 Debug handles on `window.wall`: `stage`, `lidar` (`status`, `frame`, `touches`, `corners`),

@@ -2,10 +2,10 @@
 
 How TouchWall looks and behaves: the public wall, the operator screens, and how a touch on
 a real wall becomes a visual response. The particle image is a port of the designer's
-TouchDesigner project `Particle_Web_v28.toe` (`/project1/particle_field`), which stays the
+TouchDesigner project `Particle_Web_Final.toe` (`/project1/particle_field`), which stays the
 reference for the look. Its web is the same as ThreeToTouchDesigner's, whose DESIGN.md
 documents the shader-level detail (forms, folds, filaments, motion timings); this file adds
-what v28 brought: material reveals, innovation words and bridges between hands. Where the
+what the TD file adds: material reveals, innovation words and bridges between hands. Where the
 port differs from the TD file, see §12.
 
 ## 1. Design direction
@@ -44,18 +44,24 @@ A black wall, 6 m wide in the simulation (its height follows the screen), filled
   so white products on white studio backgrounds keep their shape instead of reading as a
   flat white cloud.
 
-On top of the web, two more particle layers answer the hands:
+On top of the web, a particle layer and a text layer answer the hands:
 
-- **Material reveal** (240 000 particles shared by all hands): the cut-out of one product,
-  about 1.7 m, just above the hand, built up over ~3 s. Now and then part of it gathers into
-  the product's name, in its own colours, and melts back. The particles stream in from the
-  web along a few curved paths; the wall behind the
-  silhouette darkens softly and grainily, so the material reads clearly without cutting a
-  hole.
-- **Innovation words** (HTML text): the innovation the material belongs to and two related
-  ones, near the hand where there is room. Each word writes itself in from left to right
-  and, when its material is gone, slides off the nearest side of the wall. When nobody
-  touches the wall, an ambient word comes and goes now and then.
+- **Material reveal** (480 000 particles shared by all hands): the cut-out of one product,
+  about 1.7 m, just above the hand, built up over ~3 s, with volume: each product's depth
+  map shades it and gives it a little relief. Once in place, its particles settle on their
+  spot. Now and then part of it gathers into the product's short name, in its own colours,
+  and melts back. The particles stream in from the web along a few curved paths; the wall
+  behind the silhouette darkens softly and grainily, so the material reads clearly without
+  cutting a hole. A material stays where it formed: a hand that moves on to another spot
+  leaves it to flow back and forms a new one there.
+- **Innovation words** (clean text drawn on the GPU, lowercase): every word glides slowly
+  along its own gently bending curve, entering past one edge of the wall and leaving past
+  another, the text bent along its path and tinted a little by the web around it. A held
+  material's own name fades in just above it and stays while it is held; its two most
+  related innovations enter from the edges one by one. When nobody touches the wall, up to
+  three names drift through, each timed to arrive in the web cloud that is about to show
+  that product. Other words fade away while they pass a material, and a soft halo keeps a
+  name readable on a light material.
 - **Bridges**: two held hands within reach of each other are joined by a bright band of
   web particles, which grows in and fades when one lets go.
 
@@ -106,10 +112,12 @@ All interface text uses **Helvetica** (`'Helvetica Neue', Helvetica, Arial`):
   a small bold uppercase header ("TOUCHWALL · OPERATOR" and the four stages), large
   centred instructions, muted key hints at the bottom.
 - Debug panel: monospace (`ui-monospace, Menlo`), 12 px, aligned columns.
-- Particle text (the name hidden in a material): bold Helvetica, uppercase, rendered once
-  into a texture and written by the particles; long names get a smaller size so they fit.
-- Innovation words: bold Helvetica, uppercase, white with a soft dark shadow, 18 cm high on
-  the wall (the material's own name 1.3×).
+- Particle text (the name hidden in a material): bold Helvetica, uppercase, the short wall
+  name, rendered once into a texture and written by the particles; long names get a smaller
+  size so they fit.
+- Innovation words: bold Helvetica, lowercase, off-white tinted by the web (*Concept Web
+  Tint*), 24 cm slices on the wall; drifting words at 55 % opacity, a material's own name at
+  85 %.
 
 ## 6. Information on the wall
 
@@ -140,10 +148,10 @@ feel:
 | Moment | What the visitor sees | Why |
 |---|---|---|
 | Hand lands | After ~0.1 s (two lidar revolutions) the touch counts; the formation builds over 1.2 s (`attack`) | Confirmation rejects stray reflections; the fade hides the delay |
-| Hand rests | The web gathers around it with filaments flowing out of the hand; a product in the colour you touched streams in as a sharp cut-out (its name now and then), and its innovation words write themselves in around it | v28's reveal and concepts |
+| Hand rests | The web gathers around it with filaments flowing out of the hand; a product in the colour you touched streams in as a sharp cut-out with volume (its name now and then); its own name fades in above it and related words glide in from the edges | TD's reveal and concepts |
 | Hand on a floating word | That innovation is chosen: the hand shows one of its materials | script_reveal + script_concepts |
-| Two hands near each other | A bright bridge of particles joins them; more related words appear | script_connect |
-| A phone picks a product | That exact product forms as a material at the phone's zone, with its name and words in particles, calmly like a touch there (no energy wave); after 7 s it flows back | §12 *Added* |
+| Two hands near each other | A bright bridge of particles joins them; each material brings its related words | script_connect |
+| A phone picks a product | That exact product forms as a material at the phone's zone, with its name above it and related words, calmly like a touch there (no energy wave); after 7 s it flows back | §12 *Added* |
 | Hand moves | The formation follows with a 0.25 s soft delay (`followLag`) | Smooths sensor jitter (±4 mm) without feeling slow |
 | Fast swipe | The formation trails behind and catches up | The tracker keeps the touch up to 8 m/s |
 | Hand briefly hidden (another hand in front) | Nothing changes for 0.2 s | Dropout hold in the tracker |
@@ -211,7 +219,7 @@ the operator can see how long to hold.
 
 ## 12. Differences from the TouchDesigner file
 
-The port follows `Particle_Web_v28.toe` line by line where it can. These are the deliberate
+The port follows `Particle_Web_Final.toe` line by line where it can. These are the deliberate
 differences; add to this list when you add one.
 
 **Left out**
@@ -240,18 +248,12 @@ differences; add to this list when you add one.
 - Blur sizes (bloom) are TD filter sizes in pixels of a 1280 px wide image, mapped to
   a gaussian sigma; the softness is close, not identical.
 - With *Material Reveal* off, its simulation is skipped instead of running invisibly.
-- The innovation words are plain HTML text instead of 150 000 particles (`render_concepts`,
-  `geo_concepts`, `glsl_halo`): each word writes itself in from left to right (*Write In*,
-  1.5 s) and slides off the nearest side of the wall when it leaves (*Slide Away*, 2.5 s;
-  TD: particles fading in over 2.5 s and dissolving over 6 s). Sharp at any size, no halo
-  needed, and about 20 fps more. Which words appear, where and when is still TD's
-  `script_concepts`; touching a word still forms its innovation.
-- Which material a touch gets: TD takes the nearest form's photo. Forms overlap, and the
-  nearest one may show only its dimmed background where the hand lands, so a touch on an
-  orange cloud often got a white product. Here the wall works out the colour you see at that
-  spot (every form's weight times the colour its photo shows there, both photos while a
-  form crossfades) and picks the free product whose own colour (photo under its cut-out) is
-  closest to it, preferring the photos at that spot (`nearestPid()` in `materials.js`).
+- The colour match (`_matchPid`): TD reads the graded web image back from the GPU and
+  averages it within 0.45 m of the hand. Here the same colour is worked out on the CPU from
+  the web's forms (every form's weight times the colour its photo shows there, both photos
+  while a form crossfades) at 9 points of that disc (`webColour()` in `materials.js`), so
+  nothing has to be read back from the GPU. Close, not pixel-identical (no grade, no
+  turbulence). The match itself against `colors.csv` is TD's.
 
 **Added**
 
@@ -264,13 +266,13 @@ differences; add to this list when you add one.
   alpha (`field.photoBackground` 0.35, *Photo Background*; 1 = TD's colours).
 
 - A product picked on a phone forms exactly that product as a material reveal at its zone,
-  with its words, as if a hand touched there. Touches and phones share the reveal's 4 hand
-  places; a place stays reserved until its material has flowed back, and a 5th gets none
-  (as a 5th hand in TD). Picking another product lets the old one flow back and forms the
-  new one. A product stays 7 s (`zones.productHold`), then lets go like a hand.
+  with its words, as if a hand touched there (TD's *ForcedPid*). Touches and phones share
+  the reveal's 4 material slots (TD's slot logic: when all are busy, a new one takes the slot
+  that has flowed back the furthest). Picking another product lets the old one flow back and
+  forms the new one. A product stays 7 s (`zones.productHold`), then lets go like a hand.
 - A product pick forms calmly: the filter event's energy wave (a ring pushing outward,
   springs that overshoot and swirl) is off for products (`zones.productEnergy` 0, *Product
   Energy* in the panel; 1 = TD's burst). A subcategory pick keeps TD's wave.
 
-- The call to touch (dot hand) is not a hand for v28: it pulls the web a little but gets no
+- The call to touch (dot hand) is not a hand for the TD logic: it pulls the web a little but gets no
   material, no words and no bridges.

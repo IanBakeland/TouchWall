@@ -27,7 +27,7 @@ This project combines two earlier prototypes into one installation:
 ```
 RPLIDAR C1 ──USB──► bridge/server.js ──SSE /lidar/scan──► src/lidar/   ──{x,y} 0..1──► src/wall/touch.js ──► GPU particles
 (10 turns/s)        Node, reads only       (served by the    detect → track          normalised touches     slots, fades       web + materials
-                    (inside Vite)          Vite server)      → calibrate                                                        + words (v28)
+                    (inside Vite)          Vite server)      → calibrate                                                        + words (TD)  
 Phones ──► visitor site (or phone.html) ──► phone server (local Vite plugin, or the Cloudflare Worker) ──SSE──► src/wall/zones.js ──► same shader
 ```
 
@@ -49,10 +49,10 @@ Phones ──► visitor site (or phone.html) ──► phone server (local Vite
 5. **Move the particles** (`src/wall/touch.js`). The normalised touches become wall metres and
    go through the original TouchDesigner touch logic: each one gets a slot that fades in over
    1.2 s, follows the hand with a 0.25 s delay and fades out over 2.5 s.
-6. **Answer the hand** (the particle system of `Particle_Web_v28.toe`, see *The particle
+6. **Answer the hand** (the particle system of `Particle_Web_Final.toe`, see *The particle
    system* below). Each touch gets a material in the colour it touched: its particles leave
-   the web and form the cut-out product; related innovation words write themselves in
-   around it; two hands close together are joined by a bright bridge of particles. One tap
+   the web and form the cut-out product; its name fades in above it and related innovation
+   words glide in from the edges; two hands close together are joined by a bright bridge of particles. One tap
    is enough: the material stays 7 s after the hand lifts (*Stay After Touch*), then
    everything flows back into the web.
 
@@ -63,26 +63,28 @@ its own.
 ### The particle system
 
 A port of `/project1/particle_field` in the designer's TouchDesigner file
-`Particle_Web_v28.toe`. Two particle systems share one physics model (spring to a target,
+`Particle_Web_Final.toe`. Two particle systems share one physics model (spring to a target,
 curl-noise flow, repulsion from dense areas, a wake behind moving hands):
 
 | System | Particles | What it shows | Files |
 |---|---|---|---|
 | **Web** | 400 000 | The calm field of product photos, folds and filaments; filaments flow out of every hand and form the bridges between hands | `particles.js`, `shaders/particles.wgsl` |
-| **Material reveal** | 240 000 | Per held hand: the cut-out of one product streaming in from the web; now and then part of it spells the product's name | `reveal.js`, `shaders/reveal.wgsl` |
-| **Innovation words** | (HTML text) | Per held hand: its own innovation name plus related ones, written in from left to right, sliding off the wall when they leave; an ambient word now and then when nobody touches | `words.js`, `overlay.js` |
+| **Material reveal** | 480 000 | Per held hand: the cut-out of one product streaming in from the web, shaded with volume from its depth map, anchored where it formed; now and then part of it spells the product's name | `reveal.js`, `shaders/reveal.wgsl` |
+| **Innovation words** | (text on the GPU) | Lowercase names gliding along slow curves from edge to edge: a held material's own name fades in above it, its related innovations enter one by one; with nobody at the wall up to three names drift through, each timed to the web cloud that is about to show it | `words.js`, `shaders/words.wgsl` |
 
 Which material, which words and which bridges is decided on the CPU each frame
 (`materials.js`, `words.js`, `links.js`) and sent to the GPU as one small float texture
-(`network.js`); the words go to the HTML overlay. `compositor.js` lays the material layer
-over the web with a dark backing behind each material, and bloom. A touch gets the product
-whose colour is closest to the colour you see where it lands (see DESIGN.md §12). A hand
+(`network.js`). `compositor.js` draws the words, lays the material layer over the words and
+the web with a dark backing behind each material, then the name halo and bloom. A touch
+gets the product whose own colour (`colors.csv`) is closest to the colour you see where it
+lands (see DESIGN.md §12). A hand
 that lands on a floating word gets a material of that innovation. A product picked on a phone forms exactly that product
 at the phone's zone, as if a hand touched there, with its name above it (no zone tag); after 7 s (*Product Hold* in the panel's *Phone Zones*) it flows back like a
 hand letting go. It forms as calmly as a touch: the energy wave of a phone pick only
-stays for a subcategory (*Product Energy*). Touches and phones share 4 material places.
+stays for a subcategory (*Product Energy*). Touches and phones share 4 material slots; a hand that moves on leaves its material
+behind and forms a new one.
 
-The panel (**H**) has the v28 controls under *Physics*, *Material Reveal*, *Connect*,
+The panel (**H**) has the TD controls under *Physics*, *Material Reveal*, *Connect*,
 *Innovation* and *Colour → Bloom*. Where this port differs from the TouchDesigner file,
 see DESIGN.md, *Differences from the TouchDesigner file*.
 
@@ -400,7 +402,7 @@ npm test             # all tests (node:test)
 | `test/pipeline.test.js` | **The fake wall's whole visitor script**, 480 revolutions, through the real pipeline |
 | `test/touch.test.js` | Touch slots: fades, matching, multi-touch, LiDAR coordinates → wall metres, release, hand velocity, the invite marked as not a hand |
 | `test/zones.test.js` | A phone's product stays *Product Hold* seconds, then the zone lets go; a new pick shows again; subcategories stay; a product has no energy wave |
-| `test/network.test.js` | The v28 hand logic on the CPU: the shader hash, `concepts.csv`, the material in the colour you see (also while a photo crossfades, and another orange product when that one is taken), a material locked per hand and freed after it flowed back, bridges growing and fading, innovation words (own name + 2 related; written in, then sliding away), touching a word, ambient words, one tap keeping its material 7 s, the photo contrast stretch |
+| `test/network.test.js` | The TD hand logic on the CPU: the shader hash, `concepts.csv` / `colors.csv`, a material locked per hand, anchored when the hand moves on and freed after it flowed back, a phone product as a hand, the colour match against `colors.csv`, photo crossfades, bridges growing and fading, innovation words (own name above the material, related words from the edges, touching a word, at most 3 ambient words timed to the clouds), one tap keeping its material 7 s, the photo contrast stretch |
 | `test/bridge.test.js` | Lidar packet decoding; the driver on serialport's mock port (info, whole revolutions, resync after a stray byte, unplug mid-scan); fake ray casting and scenes |
 | `test/hub.test.js`, `zoneSessions.test.js`, `csv.test.js` | Phone server (from ThreeToTouchDesigner) |
 
@@ -422,6 +424,11 @@ npm test             # all tests (node:test)
   measured: the same on the old code, and on the event's 1920 × 1080 projector output.
 - With the innovation words as HTML text instead of particles, same pane (canvas
   909 × 821 CSS px): **58 fps** with all layers on and a touch (37 fps before).
+- Particle_Web_Final port (480 000 material particles, words as text on the GPU), browser
+  pane at 909 × 901 CSS px, pixel ratio 2: **~31 fps** with a touch and a phone product,
+  **35 fps** with the same at 240 000 material particles. The pane itself ran no faster
+  than ~35 fps here, so these numbers say little about the real machine: measure on the
+  event's output (debug view, **D**).
 - 3-minute soak test on `npm start` with live fake touches: JS heap flat at ~250 MB, no
   reloads, no console errors.
 - Browser checks with the fake LiDAR (done with the earlier Python bridge): the full flow
@@ -455,7 +462,7 @@ src/
     pipeline.js        detect → track → calibrate → normalised touches
     lidar.js           bridge connection, reconnects, watchdog, saved calibration
   ops/               operator screens (setup, calibrate, verify, debug)
-  wall/              the particle wall (Particle_Web_v28) + LiDAR flow in main.js
+  wall/              the particle wall (Particle_Web_Final) + LiDAR flow in main.js
     touch.js           touch slots: fades, follow delay, hand velocity
     invite.js          the dot-hand call to touch after 15 s without a touch
     particles.js       the web (400 000 particles)
@@ -464,17 +471,18 @@ src/
     materials.js       which material each hand shows
     links.js           bridges between hands
     words.js           which innovation words float where
-    network.js         the three above → the hand data texture for the shaders (+ the words)
-    overlay.js         HTML on top: phone join card, zone tags, the innovation words
-    compositor.js      grade, material layer, bloom, density image
-    photos.js          photo, cut-out and text textures
-    shaders/           WGSL: sim (shared physics), particles, reveal, composite,
+    network.js         the three above → the hand data texture for the shaders
+    overlay.js         HTML on top: phone join card (QR code), zone tags
+    compositor.js      grade, words, material layer, halo, bloom, density image
+    photos.js          photo, cut-out, depth and text textures
+    shaders/           WGSL: sim (shared physics), particles, reveal, words, composite,
                        density, folds, grade, glow, sprite, noise
   shared/            config, photo library, phone API address (wall, phone page, servers)
   phone/             the phone page
 server/            Vite plugins: phone server (+ hub.js, zoneSessions.js), LiDAR bridge
 worker/            Cloudflare Worker for phones online (existing deployment)
-public/photos/     213 product photos + cutout/ (cut-outs) + photos.csv, groups.csv, concepts.csv
+public/photos/     213 product photos + cutout/ (cut-outs) + depth/ (depth maps) + photos.csv,
+                   groups.csv, concepts.csv (short wall names), colors.csv (product colours)
 test/              node:test tests
 docs/              screenshots, mounting diagram
 ```
@@ -511,7 +519,8 @@ docs/              screenshots, mounting diagram
 - The calibration assumes the lidar and projector stay put.
 - Up to **8 simultaneous touches** reach the particles (`MAX_TOUCHES` in the shader); extra
   touches are ignored. Materials: at most 4 at once (touches and phone products together;
-  a 5th only moves the web), bridges: at most 4, innovation words: at most 6.
+  a 5th takes the slot that flowed back furthest), bridges: at most 4, innovation words: at
+  most 6.
 
 **Edges in the scan plane** (the end of a wall panel, a door frame): the rays land a little
 differently every revolution, so a ray can catch an edge from a degree that only saw the room
@@ -532,7 +541,7 @@ sensor is not measured yet. The test uses a fixed pattern (marked `ponytail:` in
 for a few dozen foreground points; the tracker matches greedily, fine for hands that are
 not on top of each other; the pipeline test replays one fixed stray pattern.
 
-**Particle system:** the port follows `Particle_Web_v28.toe`, with the differences listed in
+**Particle system:** the port follows `Particle_Web_Final.toe`, with the differences listed in
 DESIGN.md (*Differences from the TouchDesigner file*): among others the TD phone link, the
 "caught" text and the invisible labels are left out, and the camera stays centred. With
 several hands and all layers on, the frame rate on a weaker GPU is not measured yet: turn
@@ -540,7 +549,7 @@ off *Material Reveal* or *Innovation* in the panel (**H**) if it drops.
 
 **Not in this project:** the integration brief mentioned sound / spatial audio and a
 "collective memory" behaviour. **Neither exists in the source projects**, so they were not
-invented here. Material names appear in particles above every material (touch or phone),
+invented here. Material names appear as text above every material (touch or phone),
 now and then inside it, on the zone tags of a phone's subcategory and on the phone page.
 
 **Phone products and the 7 s:** the wall lets go of a product after 7 s, but the phone still
@@ -557,5 +566,5 @@ counter in the phone server and the Worker, which are shared with ThreeToTouchDe
 
 ## Credits
 
-Particle wall: a port of the designer's TouchDesigner project `Particle_Web_v28.toe`
-(earlier `AW_materiaalmuur.9.toe`, via ThreeToTouchDesigner). Photos: Architect@Work exhibitors. LiDAR: Slamtec RPLIDAR C1.
+Particle wall: a port of the designer's TouchDesigner project `Particle_Web_Final.toe`
+(earlier `Particle_Web_v28.toe` and `AW_materiaalmuur.9.toe`, via ThreeToTouchDesigner). Photos: Architect@Work exhibitors. LiDAR: Slamtec RPLIDAR C1.
