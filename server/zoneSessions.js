@@ -9,11 +9,14 @@
 // - A freed slot is only given away again after `fade` seconds, the time the wall needs
 //   to fade the old zone out (TouchDesigner waits until its strength is below 0.05).
 // - When all slots are busy, a phone waits (slot = null) and gets the next free one.
+// - Not in TouchDesigner: a phone that opens a product while all slots are busy takes the
+//   slot of the phone that has been on the wall the longest, which is let go (it sees its
+//   place expire). The newest visitor gets priority; nobody keeps a slot forever.
 
 // photoGroups[p] = group id of photo p; groupCount = number of subcategories.
 // now() returns seconds; tests pass a fake clock.
 export function createZoneSessions({ maxZones, timeout, fade, groupCount, photoGroups, now }) {
-	const sessions = new Map(); // sid -> { group, product, last, slot }
+	const sessions = new Map(); // sid -> { group, product, last, slot, since (got its slot) }
 	const slots = Array.from({ length: maxZones }, () => ({ sid: null, freeAt: 0 }));
 
 	function touch(sid) {
@@ -46,7 +49,20 @@ export function createZoneSessions({ maxZones, timeout, fade, groupCount, photoG
 			if (free < 0) break;
 			slots[free].sid = sid;
 			s.slot = free;
+			s.since = t;
 		}
+	}
+
+	// A product pick while every slot is taken: the longest-held slot goes to this phone.
+	// A slot that is only fading out counts as free soon, so nobody is pushed off for it.
+	function takeOldest(sid) {
+		const s = sessions.get(sid);
+		if (s.slot !== null || slots.some((sl) => sl.sid === null)) return;
+		const oldest = slots.reduce((a, b) => (sessions.get(b.sid).since < sessions.get(a.sid).since ? b : a));
+		sessions.delete(oldest.sid);
+		oldest.sid = sid;
+		s.slot = slots.indexOf(oldest);
+		s.since = now();
 	}
 
 	function info(sid) {
@@ -73,6 +89,8 @@ export function createZoneSessions({ maxZones, timeout, fade, groupCount, photoG
 			const s = touch(sid);
 			s.group = photoGroups[photo];
 			s.product = photo;
+			tick();
+			takeOldest(sid);
 			return info(sid);
 		},
 

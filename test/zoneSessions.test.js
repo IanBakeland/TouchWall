@@ -60,3 +60,27 @@ test('a product sets its own group; invalid input changes nothing or clears', ()
 	assert.deepEqual(zs.select('a', 3), { slot: null, group: null, product: -1 });
 	assert.deepEqual(zs.snapshot(), [null, null]);
 });
+
+test('a product pick while all slots are busy takes the slot held longest', () => {
+	const { zs, clock } = setup();
+	zs.product('a', 0);
+	clock.t = 1;
+	zs.product('b', 2);
+	clock.t = 2;
+	const c = zs.product('c', 1);
+	assert.equal(c.slot, 0, 'the newest visitor gets the place of the oldest');
+	assert.deepEqual(zs.snapshot().map((s) => s.sid), ['c', 'b']);
+	assert.equal(zs.ping('a').group, null, 'the oldest sees its place expire');
+	clock.t = 3;
+	assert.equal(zs.product('b', 0).slot, 1, 'another pick on a held slot keeps that slot');
+	assert.equal(zs.select('d', 0).slot, null, 'a subcategory still waits in line');
+});
+
+test('nobody is pushed off for a slot that is only fading out', () => {
+	const { zs } = setup();
+	zs.product('a', 0);
+	zs.product('b', 2);
+	zs.clear('a');
+	assert.equal(zs.product('c', 1).slot, null);
+	assert.equal(zs.ping('b').slot, 1);
+});

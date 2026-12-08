@@ -151,7 +151,7 @@ feel:
 | Hand rests | The web gathers around it with filaments flowing out of the hand; a product in the colour you touched streams in as a sharp cut-out with volume (its name now and then); its own name fades in above it and related words glide in from the edges | TD's reveal and concepts |
 | Hand on a floating word | That innovation is chosen: the hand shows one of its materials | script_reveal + script_concepts |
 | Two hands near each other | A bright bridge of particles joins them; each material brings its related words | script_connect |
-| A phone picks a product | That exact product forms as a material at the phone's zone, with its name above it and related words, calmly like a touch there (no energy wave); after 7 s it flows back | §12 *Added* |
+| A phone picks a product | That exact product forms as a material at the phone's zone, with its name above it and related words, calmly like a touch there (no energy wave); it stays while the product's page is open on the phone and flows back when the visitor leaves it | §12 *Added* |
 | Hand moves | The formation follows with a 0.25 s soft delay (`followLag`) | Smooths sensor jitter (±4 mm) without feeling slow |
 | Fast swipe | The formation trails behind and catches up | The tracker keeps the touch up to 8 m/s |
 | Hand briefly hidden (another hand in front) | Nothing changes for 0.2 s | Dropout hold in the tracker |
@@ -269,7 +269,10 @@ differences; add to this list when you add one.
   with its words, as if a hand touched there (TD's *ForcedPid*). Touches and phones share
   the reveal's 4 material slots (TD's slot logic: when all are busy, a new one takes the slot
   that has flowed back the furthest). Picking another product lets the old one flow back and
-  forms the new one. A product stays 7 s (`zones.productHold`), then lets go like a hand.
+  forms the new one. A product stays while its page is open on the phone (`zones.productHold`
+  0); leaving the page (back, the map) clears it and it lets go like a hand. When all six
+  zones are busy, a new product pick takes the zone held longest (`server/zoneSessions.js`;
+  in TD a 7th phone waits).
 - A product pick forms calmly: the filter event's energy wave (a ring pushing outward,
   springs that overshoot and swirl) is off for products (`zones.productEnergy` 0, *Product
   Energy* in the panel; 1 = TD's burst). A subcategory pick keeps TD's wave.

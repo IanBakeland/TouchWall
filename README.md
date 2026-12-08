@@ -79,8 +79,11 @@ the web with a dark backing behind each material, then the name halo and bloom. 
 gets the product whose own colour (`colors.csv`) is closest to the colour you see where it
 lands (see DESIGN.md §12). A hand
 that lands on a floating word gets a material of that innovation. A product picked on a phone forms exactly that product
-at the phone's zone, as if a hand touched there, with its name above it (no zone tag); after 7 s (*Product Hold* in the panel's *Phone Zones*) it flows back like a
-hand letting go. It forms as calmly as a touch: the energy wave of a phone pick only
+at the phone's zone, as if a hand touched there, with its name above it (no zone tag). It stays as long as the visitor keeps that product's
+page open on the phone; going back, to the map or anywhere else clears it, and it flows back
+like a hand letting go (*Product Hold* in the panel's *Phone Zones* can set a time limit
+instead; 0 = no limit). When all six zones are taken, a new product pick gets the zone that
+has been taken the longest (that phone sees its place expire): the newest visitor goes first. It forms as calmly as a touch: the energy wave of a phone pick only
 stays for a subcategory (*Product Energy*). Touches and phones share 4 material slots; a hand that moves on leaves its material
 behind and forms a new one.
 
@@ -406,10 +409,10 @@ npm test             # all tests (node:test)
 | `test/tracker.test.js` | Confirmation, stray rejection, dropout hold, fast swipes, stable ids |
 | `test/pipeline.test.js` | **The fake wall's whole visitor script**, 480 revolutions, through the real pipeline |
 | `test/touch.test.js` | Touch slots: fades, matching, multi-touch, LiDAR coordinates → wall metres, release, hand velocity, the invite marked as not a hand |
-| `test/zones.test.js` | A phone's product stays *Product Hold* seconds, then the zone lets go; a new pick shows again; subcategories stay; a product has no energy wave |
+| `test/zones.test.js` | With a *Product Hold* time a phone's product lets go after it and a new pick shows again; 0 keeps products; subcategories stay; a product has no energy wave |
 | `test/network.test.js` | The TD hand logic on the CPU: the shader hash, `concepts.csv` / `colors.csv`, a material locked per hand, anchored when the hand moves on and freed after it flowed back, a phone product as a hand, the colour match against `colors.csv`, photo crossfades, bridges growing and fading, innovation words (own name above the material, related words from the edges, touching a word, at most 3 ambient words timed to the clouds), one tap keeping its material 7 s, the photo contrast stretch |
 | `test/bridge.test.js` | Lidar packet decoding; the driver on serialport's mock port (info, whole revolutions, resync after a stray byte, unplug mid-scan); fake ray casting and scenes |
-| `test/hub.test.js`, `zoneSessions.test.js`, `csv.test.js` | Phone server (from ThreeToTouchDesigner) |
+| `test/hub.test.js`, `zoneSessions.test.js`, `csv.test.js` | Phone server (from ThreeToTouchDesigner); a 7th phone's product pick takes the zone held longest, never one that is only fading out |
 
 **Measured** (MacBook, Apple silicon):
 
@@ -558,10 +561,12 @@ off *Material Reveal* or *Innovation* in the panel (**H**) if it drops.
 invented here. Material names appear as text above every material (touch or phone),
 now and then inside it, on the zone tags of a phone's subcategory and on the phone page.
 
-**Phone products and the 7 s:** the wall lets go of a product after 7 s, but the phone still
-holds it on the server, so picking **the same** product again changes nothing on the wall;
-picking another product (or a category and then the product) does. Fixing that needs a pick
-counter in the phone server and the Worker, which are shared with ThreeToTouchDesigner.
+**Phone products online:** a product stays while its page is open, and the newest visitor
+takes the oldest zone when all six are busy. The clearing comes from the visitor site
+(AAW_QR_Site) and works with any Worker; the priority for the newest visitor is in
+`server/zoneSessions.js` and reaches phones online only once the Worker is redeployed
+(`npx wrangler deploy`). Until then a 7th phone waits in line, as before. A phone that is
+locked or closed on a product page stops pinging and loses its zone after 90 s (`timeout`).
 
 ---
 
