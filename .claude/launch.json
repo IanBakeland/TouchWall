@@ -26,6 +26,12 @@
       "runtimeArgs": ["--prefix", "../AAW_QR_Site", "run", "dev", "--", "--port", "5175", "--strictPort"],
       "env": { "VITE_PHONE_SERVER": "http://localhost:5176/" },
       "port": 5175
+    },
+    {
+      "name": "qr-site",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "../AAW_QR_Site", "run", "dev", "--", "--port", "5177", "--strictPort"],
+      "port": 5177
     }
   ]
 }
