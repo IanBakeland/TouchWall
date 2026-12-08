@@ -9,7 +9,7 @@
 // A material is anchored where it formed: it does not follow the hand. When a hand moves on
 // to another part of the wall, the material it leaves behind stays put and flows back into
 // the web there, and a new one forms at the new spot in its own slot. Materials live in
-// MAX_SLOTS slots (the reveal shader splits its particles over 4); a slot is not tied to a
+// reveal.hands slots (the reveal shader splits its particles over them); a slot is not tied to a
 // hand. When the hand leaves, the material keeps its photo for Release Time, so its particles
 // can flow back into the web instead of vanishing with the touch.
 //
@@ -39,7 +39,6 @@ const smooth = (a, b, x) => {
 
 const TAU = 6.28318530718;
 
-export const MAX_SLOTS = 4; // must match MAX_HANDS in shaders/reveal.wgsl
 const MOVE_ON = 0.5;        // hand further than this x material size from it = another spot
 const LEAVE_FADE = 0.6;     // seconds a left-behind material takes to let go (like lifting the hand)
 
@@ -236,8 +235,9 @@ const isBlank = (c) => {
 // The onCook of script_reveal. Returns update(), which gives per material slot
 // { x, y (where it formed, fixed), s, pid (-1 = none), age (s since chosen), rel (s since the
 // hand left or moved on, 0 = stays) }.
-export function createMaterials() {
-	const slots = Array.from({ length: MAX_SLOTS }, () => ({
+// count = material slots (config reveal.hands, at most MAX_TOUCHES: the columns of the hand data)
+export function createMaterials(count) {
+	const slots = Array.from({ length: count }, () => ({
 		pid: -1, x: 0, y: 0, since: 0, rel: -1, hand: null, s: 0, sRel: 0,
 	}));
 	const prevS = new Map(); // hand key -> last strength

@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { parseConcepts, parseLibrary } from '../src/shared/library.js';
 import { parseCsv } from '../src/shared/csv.js';
 import { field, connect, concepts as conceptCfg, reveal as revealCfg } from '../src/shared/config.js';
-import { createMaterials, formsAt, hashU, matchPid, MAX_SLOTS, nearestPid } from '../src/wall/materials.js';
+import { createMaterials, formsAt, hashU, matchPid, nearestPid } from '../src/wall/materials.js';
 import { createLinks, MAX_LINKS } from '../src/wall/links.js';
 import { createWords, MAX_AMBIENT, MAX_WORDS } from '../src/wall/words.js';
 import { createNetwork } from '../src/wall/network.js';
@@ -52,12 +52,12 @@ test('nearestPid gives a valid photo and skips materials another hand shows', ()
 });
 
 test('a hand locks its material; lifted, it fades and flows back after Release Time', () => {
-	const update = createMaterials();
+	const update = createMaterials(revealCfg.hands);
 	let n = 0;
 	const choose = () => n++;
 	const hand = (s, x = 1) => [{ key: 'a', x, y: 0, s, pid: -1 }];
 	let out = update(hand(0.1), 0, 0.1, matCfg, choose);
-	assert.equal(out.length, MAX_SLOTS);
+	assert.equal(out.length, revealCfg.hands);
 	assert.equal(out[0].pid, 0);
 	out = update(hand(0.5, 1.1), 1, 0.1, matCfg, choose);
 	assert.equal(out[0].pid, 0, 'the same material while the hand stays');
@@ -72,7 +72,7 @@ test('a hand locks its material; lifted, it fades and flows back after Release T
 });
 
 test('a hand that moves on leaves its material behind and forms a new one at the new spot', () => {
-	const update = createMaterials();
+	const update = createMaterials(revealCfg.hands);
 	let n = 10;
 	const choose = () => n++;
 	const at = (x) => [{ key: 'a', x, y: 0, s: 1, pid: -1 }];
@@ -90,7 +90,7 @@ test('a hand that moves on leaves its material behind and forms a new one at the
 });
 
 test('a phone product is a hand with that exact photo, the touch gets the chosen one', () => {
-	const update = createMaterials();
+	const update = createMaterials(revealCfg.hands);
 	const choose = (x, y, inUse, h) => (h.pid >= 0 ? h.pid : 99);
 	const touch = { key: 't0', x: 1, y: 0, s: 1, pid: -1 };
 	const phone = (product) => ({ key: `p2:${product}`, x: -2, y: 0.3, s: 1, pid: product });

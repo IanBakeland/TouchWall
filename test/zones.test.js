@@ -4,9 +4,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createZones } from '../src/wall/zones.js';
+import { field, portal } from '../src/shared/config.js';
 
 const groups = [{ start: 0, count: 10 }, { start: 10, count: 10 }];
-const cfg = { radius: 0.9, fade: 1, productHold: 7, productEnergy: 0, testGroup: -1, testSlot: 2 };
+const cfg = { radius: 0.9, drift: 0.25, fade: 1, productHold: 7, productEnergy: 0, testGroup: -1, testSlot: 2 };
 
 // run the zones from `from` to `to` seconds at 60 fps, return the slots
 function run(zones, from, to) {
@@ -46,4 +47,16 @@ test('a product forms without the energy wave (Product Energy), a subcategory ke
 	const energy = (z) => data[(width + z) * 4 + 3]; // row 1, .w
 	assert.equal(energy(0), 1);
 	assert.equal(energy(1), 0.25);
+});
+
+test('the LED portal: three materials per LED wall, none across the corner where the walls meet', () => {
+	const W = field.wallSizeX / 2; // each LED wall shows half of the wall image
+	const reach = portal.materialSize / 2 + portal.zoneDrift; // how far a material reaches from its slot
+	const sides = portal.slots.map(([x]) => Math.sign(x));
+	assert.equal(sides.filter((s) => s < 0).length, 3);
+	assert.equal(sides.filter((s) => s > 0).length, 3);
+	for (const [x] of portal.slots) {
+		assert.ok(Math.abs(x) - reach >= 0, `slot ${x} reaches round the corner`);
+		assert.ok(Math.abs(x) + reach <= W, `slot ${x} reaches past the front`);
+	}
 });

@@ -22,11 +22,11 @@
 //   - when the hand leaves, the edges let go first and particles drift back into the web,
 //     slowly taking on the web's colours again: nothing disappears at once.
 //
-// Particles are split over the hands: id % MAX_HANDS = hand slot.
+// Particles are split over the hands: id % hands (rev.z) = hand slot.
 //
 // Inputs:
 //   id, prevP, prevV, prevC   as in particles.wgsl
-//   rev   = (shape size (m), lift above hand (0..1 of size), unused, time)
+//   rev   = (shape size (m), lift above hand (0..1 of size), hands at the same time, time)
 //   look  = (point size (px), relief depth (m), trembling (m), camera distance)
 //   form  = (formation time (s), travel time (s), reach (m), unused)
 //   org   = (organic movement 0..1, density variation 0..1, hidden name amount, hidden name rhythm (s))
@@ -69,7 +69,7 @@ fn revealStep(
 	density: texture_2d<f32>,
 	densitySampler: sampler
 ) -> mat4x4f {
-	let hand = id % MAX_HANDS;
+	let hand = id % max(u32(rev.z), 1u);
 	let R = textureLoad(hands, vec2i(i32(hand), 0), 0);
 	let ages = textureLoad(hands, vec2i(i32(hand), 1), 0);
 	let age = ages.x;
@@ -312,7 +312,6 @@ fn revealStep(
 }
 
 const TAU = 6.28318530718;
-const MAX_HANDS = 4u;      // hands that can show a material at the same time
 const STREAMS = 4u;        // stream directions per hand
 const TRIES = 8u;          // attempts to land a particle inside the silhouette
 

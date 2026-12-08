@@ -6,7 +6,7 @@
 //   script_connect  -> links.js         script_concepts  -> words.js (-> words.wgsl)
 //
 // Everything reaches the GPU through one small float texture (like zoneData in zones.js),
-// read with textureLoad(), one column per hand / link / word. Material slots 0..MAX_SLOTS-1
+// read with textureLoad(), one column per hand / link / word. Material slots 0..reveal.hands-1
 // hold the materials (materials.js); the rest of rows 0..1 stays empty (photo id -1). Row 2
 // is per touch slot (it pairs with the touch uniforms).
 //   row 0  slot k = (x, y, strength, photo id or -1)        uReveal
@@ -18,7 +18,7 @@
 //   row 6  word k = (alpha, concept id, length (m), own)      uWB
 
 import * as THREE from 'three/webgpu';
-import { MAX_TOUCHES } from '../shared/config.js';
+import { MAX_TOUCHES, reveal as revealConfig } from '../shared/config.js';
 import { createMaterials, matchPid } from './materials.js';
 import { createLinks } from './links.js';
 import { createWords } from './words.js';
@@ -37,7 +37,7 @@ export function createNetwork({ library, colours, look }) {
 	texture.magFilter = THREE.NearestFilter;
 	texture.needsUpdate = true;
 
-	const materials = createMaterials();
+	const materials = createMaterials(Math.min(revealConfig.hands, MAX_TOUCHES));
 	// One touch is enough: every touch is a "tap" that stays tapHold seconds after the hand
 	// left, at the spot where it was. A tap per touch, not per slot: a slot freed by a lifted
 	// hand can carry a new touch elsewhere while the old material still stands.

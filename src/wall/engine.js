@@ -22,8 +22,8 @@ import { createParticles } from './particles.js';
 import { createReveal } from './reveal.js';
 import { createWallCamera } from './camera.js';
 
-// count = number of web particles
-export async function createEngine({ renderer, count }) {
+// count = number of web particles, zoneSlots = where the phone zones sit (default ZONE_SLOTS)
+export async function createEngine({ renderer, count, zoneSlots }) {
 	const library = await fetchLibrary();
 	const [
 		{ texture: photoTexture, thumbs: photoThumbs }, { texture: cutTexture, thumbs: cutThumbs }, depthTexture,
@@ -42,7 +42,7 @@ export async function createEngine({ renderer, count }) {
 	const conceptTexture = createTextTexture(concepts.map((c) => c.name.trim().toLowerCase()));
 
 	const wallCam = createWallCamera();
-	const zones = createZones(library.groups, zoneConfig);
+	const zones = createZones(library.groups, zoneConfig, zoneSlots);
 	const look = { photos: photoThumbs, cuts: cutThumbs, size: THUMB };
 	const network = createNetwork({ library: { ...library, concepts }, colours, look });
 	const hands = texture(network.texture);

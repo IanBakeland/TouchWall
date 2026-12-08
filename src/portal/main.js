@@ -15,7 +15,10 @@ import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 import './portal.css';
-import { field, MAX_TOUCHES, portal as portalConfig, touch as touchConfig, view } from '../shared/config.js';
+import {
+	concepts as conceptConfig, field, MAX_TOUCHES, portal as portalConfig, reveal as revealConfig, touch as touchConfig,
+	view, zones as zoneConfig,
+} from '../shared/config.js';
 import { createEngine } from '../wall/engine.js';
 import { connectPhones } from '../wall/phoneLink.js';
 import { wallRoom } from '../shared/phoneApi.js';
@@ -58,9 +61,17 @@ async function init() {
 
 	const params = new URLSearchParams(location.search);
 	showMessage('Loading photos…');
-	field.seed = portalConfig.seed; // this page only: other forms than the touch wall
+	// this page only: other forms than the touch wall, and smaller materials, three per LED wall
+	field.seed = portalConfig.seed;
+	revealConfig.size = portalConfig.materialSize;
+	revealConfig.hands = portalConfig.hands;
+	zoneConfig.radius = portalConfig.zoneRadius;
+	zoneConfig.drift = portalConfig.zoneDrift;
+	conceptConfig.textHeight = portalConfig.textHeight;
 	const pointsParam = Math.floor(Number(params.get('points')));
-	const engine = await createEngine({ renderer, count: pointsParam > 0 ? pointsParam : field.numPoints });
+	const engine = await createEngine({
+		renderer, count: pointsParam > 0 ? pointsParam : field.numPoints, zoneSlots: portalConfig.slots,
+	});
 	showMessage('');
 
 	// the wall image on the LED walls: the whole 6 x 2.5 m wall (see config.portal)

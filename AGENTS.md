@@ -61,7 +61,7 @@ particle canvas). `main.js` passes it to `touch.setLidar()` while the stage is `
 | `src/wall/materials.js`, `links.js`, `words.js` | Pure (no Three.js): which material each hand shows, bridges, innovation words. Tested in `network.test.js`. |
 | `src/wall/network.js` | Writes materials, links and words into the hand data texture, one column each (row layout in its header) |
 | `src/wall/engine.js` | The particle wall without input or page: loads the library, builds zones, network, compositor and both particle systems; `frame()` renders into the current render target. Used by `main.js` and `src/portal/main.js`: change the system here, not in either page. |
-| `src/portal/` | The LED portal page (`portal.html`): `model.js` the 3D tunnel (sizes `config.portal`, from aaw-virtual-demo), `main.js` the orbit view (mouse + touchpad wheel), the phones of its own room (`VITE_PORTAL_ROOM`) and the loop. Never touchable. |
+| `src/portal/` | The LED portal page (`portal.html`): `model.js` the 3D tunnel (sizes `config.portal`, from aaw-virtual-demo), `main.js` the orbit view (mouse + touchpad wheel), the phones of its own room (`VITE_PORTAL_ROOM`) and the loop; it overrides a few config values before `createEngine()` (smaller materials, three places per LED wall, six materials at once: `config.portal`). Never touchable. |
 | `src/wall/overlay.js` | HTML on top: phone zone tags (not in TD). The QR code is not on the wall: `scripts/qr-pdf.js` prints it. |
 | `src/wall/compositor.js` | Render targets and the output chain; mirrors the TOP chain of `/project1/particle_field` |
 | `src/shared/` | Config (also imported by Node), library CSV, phone API address |

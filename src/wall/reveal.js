@@ -59,7 +59,7 @@ export function createReveal({ count, cutTexture, nameTexture, depthTexture, wal
 		// r = config.reveal, f = config.field, ph = config.physics. The uSim / uPhys
 		// expressions of geo_reveal/glsl_sim: calmer flow, no repulsion, 60% wake.
 		update({ r, f, ph, time, dt, camDistance }) {
-			u.rev.value.set(r.size, r.lift, 0, time);
+			u.rev.value.set(r.size, r.lift, r.hands, time);
 			u.look.value.set(r.pointSize, r.relief, r.tremble, camDistance);
 			u.form.value.set(r.formTime, r.travel, r.reach, 0);
 			u.org.value.set(r.organic, r.density, r.hidden, r.hiddenRhythm);

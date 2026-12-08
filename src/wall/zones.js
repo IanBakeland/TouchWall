@@ -23,8 +23,9 @@ export const MAX_GROUPS = 25; // must match MAX_GROUPS in shaders/particles.wgsl
 const WIDTH = Math.max(MAX_GROUPS, MAX_ZONES);
 const NO_EVENT = -999;
 
-// groups = [{ start, count }] from groups.csv, cfg = zones config (config.js)
-export function createZones(groups, cfg) {
+// groups = [{ start, count }] from groups.csv, cfg = zones config (config.js),
+// places = where each zone sits on the wall (m): ZONE_SLOTS, or the LED portal's (config.portal)
+export function createZones(groups, cfg, places = ZONE_SLOTS) {
 	const data = new Float32Array(WIDTH * 3 * 4);
 	groups.slice(0, MAX_GROUPS).forEach((g, i) => {
 		data[(2 * WIDTH + i) * 4] = g.start;
@@ -116,9 +117,9 @@ export function createZones(groups, cfg) {
 					sl.owner = null;
 				}
 				// zones drift slowly around their slot centre
-				const [bx, by] = ZONE_SLOTS[i];
-				sl.x = bx + 0.25 * Math.sin(now * 0.05 + i * 1.7);
-				sl.y = by + 0.12 * Math.sin(now * 0.04 + i * 2.3);
+				const [bx, by] = places[i];
+				sl.x = bx + cfg.drift * Math.sin(now * 0.05 + i * 1.7);
+				sl.y = by + cfg.drift * 0.48 * Math.sin(now * 0.04 + i * 2.3);
 				sl.age = sl.start >= 0 ? Math.min(now - sl.start, 999) : 999;
 
 				const z = i * 4;

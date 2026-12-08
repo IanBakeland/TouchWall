@@ -70,6 +70,7 @@ export const reveal = {
 	on: true,              // Revealon       material reveal on/off
 	points: 480000,        // Revealpoints   particles, shared by all hands (change = reload)
 	size: 1.7,             // Revealsize     shape size (m)
+	hands: 4,              // (not in TD)    materials at the same time (max 8; change = reload)
 	lift: 0.3,             // Reveallift     lift above the hand (part of the size)
 	relief: 0.06,          // Revealrelief   relief depth (m)
 	tremble: 0.002,        // Revealtremble  trembling (m)
@@ -152,6 +153,19 @@ export const portal = {
 	mouth: [0.9, 0.5, 0.2],// the black front at each end: reaches this far beside and above, this thick (m)
 	line: 0.035,           // white light line round each opening and across the floor (m)
 	seed: 11,              // portalSeed in the virtual demo: other forms than the touch wall
+	// Phone picks on the portal: three fit on each 3 m LED wall, and none reaches round the back
+	// corner where the walls meet (the wall's ZONE_SLOTS put two right on it). Same slot order and
+	// rows as ZONE_SLOTS, so AAW_QR_Site's portal place names fit (copied in its WALL_PLACES, wall-link.ts):
+	// left middle, right middle, left back, right front, left front, right back. x < 0 = left wall,
+	// its front at x = -3; x > 0 = right wall, its front at x = 3. Middle high, front and back low,
+	// so neighbouring names never sit at the same height.
+	slots: [[-1.5, 0.4], [1.5, 0.4], [-0.55, -0.4], [2.45, -0.4], [-2.45, -0.4], [0.55, -0.4]],
+	materialSize: 0.8,     // reveal.size on the portal (m; the wall: 1.7)
+	hands: 6,              // reveal.hands on the portal (the wall: 4): one material per phone place
+	zoneRadius: 0.5,       // zones.radius on the portal: the web gathers in a smaller circle
+	zoneDrift: 0.1,        // zones.drift on the portal: neighbours and the corner stay clear
+	textHeight: 0.14,      // concepts.textHeight on the portal (m; the wall: 0.24): neighbours' names
+	                       // do not run into each other
 	imageWidth: 1280,      // pixels across the wall image, times the pixel ratio (max 2)
 };
 
@@ -164,6 +178,8 @@ export const zones = {
 	productHold: 0,        // (not in TD)    a product picked on a phone stays this long, then
 	                       // flows back like a hand letting go (s, 0 = as long as the phone keeps
 	                       // its product page open; leaving the page clears it)
+	drift: 0.25,           // (from TD's zones script) a zone drifts this far across its slot centre, half
+	                       // that up and down (m)
 	timeout: 90,           // Timeout        a phone that stays quiet this long loses its zone (s)
 	pingInterval: 30,      // the phone page pings every 30 s while a filter is chosen
 	                       // (TD: 15 s; 30 s halves the requests on the free Cloudflare plan

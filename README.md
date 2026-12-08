@@ -420,6 +420,12 @@ wall's own code (`src/wall/engine.js`) renders the 6 × 2.5 m wall image into a 
 half on the left LED wall and its right half on the right one. The portal uses seed 11, so its
 forms differ from the touch wall's, as in the virtual demo.
 
+- **Three materials per LED wall.** On the portal each phone place sits on one LED wall, three
+  per wall, never across the back corner where the two walls meet (`portal.slots`; the middle
+  one high, the front and back ones low, so their names never collide). Materials are smaller
+  (0.8 m, the wall's are 1.7 m), with smaller names, and all six can show at once
+  (`portal.hands`; the touch wall forms at most four at a time, `reveal.hands`).
+
 - **Looking around.** Mouse: drag to look around, scroll the wheel to zoom, right-drag or
   shift-drag to move. MacBook touchpad: swipe with two fingers to look around, pinch to zoom.
   Double-click starts the view over, **F** is full screen. Zoom in far enough to stand inside.
