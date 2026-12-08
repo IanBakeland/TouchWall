@@ -1,0 +1,55 @@
+/* The portal page: the 3D view fills the window, a small caption on top (A@W house style). */
+
+html,
+body {
+	margin: 0;
+	height: 100%;
+	background: #1c1d21;
+	overflow: hidden;
+	font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+	color: #fff;
+}
+
+#portal {
+	display: block;
+	width: 100%;
+	height: 100%;
+	touch-action: none; /* drags and pinches move the view, not the page */
+	cursor: grab;
+}
+
+#portal:active {
+	cursor: grabbing;
+}
+
+#info {
+	position: fixed;
+	left: 1.5rem;
+	bottom: 1.25rem;
+	max-width: 34rem;
+	pointer-events: none;
+}
+
+#info h1 {
+	margin: 0 0 0.3rem;
+	font-size: 1rem;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+#info p {
+	margin: 0;
+	color: #8c8c8c;
+	font-size: 0.8rem;
+	line-height: 1.4;
+}
+
+#message {
+	position: fixed;
+	inset: 45% 0 auto 0;
+	text-align: center;
+	color: #bbb;
+	font-size: 0.9rem;
+	pointer-events: none;
+}

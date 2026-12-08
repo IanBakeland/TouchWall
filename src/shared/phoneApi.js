@@ -18,20 +18,22 @@ export function apiUrl(route, params = {}) {
 	return `${ONLINE}api/${route}?${new URLSearchParams(params)}`;
 }
 
-// The wall's room code: from ?room= in the wall's URL, else VITE_WALL_ROOM (a fixed code for a
-// printed QR code, kept in .env.local so it is not public), else a random one kept in this
-// browser, so a reload of the wall keeps the same QR code and the phones stay connected.
-// Remove 'aw_room' from localStorage (or pass ?room=) to start a new room.
-export function wallRoom() {
-	const fixed = new URLSearchParams(location.search).get('room') || import.meta.env.VITE_WALL_ROOM;
-	if (fixed) return fixed;
+// The wall's room code: from ?room= in the wall's URL, else `fixed` (VITE_WALL_ROOM: a fixed code
+// for a printed QR code, kept in .env.local so it is not public), else a random one kept in this
+// browser under `key`, so a reload keeps the same QR code and the phones stay connected.
+// Remove the key from localStorage (or pass ?room=) to start a new room.
+// The LED portal has a room of its own (VITE_PORTAL_ROOM, 'aw_portal_room'): its QR code steers
+// only the portal, the wall's only the wall.
+export function wallRoom(fixed = import.meta.env.VITE_WALL_ROOM, key = 'aw_room') {
+	const room = new URLSearchParams(location.search).get('room') || fixed;
+	if (room) return room;
 	try {
-		let room = localStorage.getItem('aw_room');
-		if (!room) {
-			room = crypto.randomUUID().replaceAll('-', '').slice(0, 16);
-			localStorage.setItem('aw_room', room);
+		let kept = localStorage.getItem(key);
+		if (!kept) {
+			kept = crypto.randomUUID().replaceAll('-', '').slice(0, 16);
+			localStorage.setItem(key, kept);
 		}
-		return room;
+		return kept;
 	} catch {
 		return crypto.randomUUID().replaceAll('-', '').slice(0, 16);
 	}

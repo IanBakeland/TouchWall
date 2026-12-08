@@ -140,6 +140,21 @@ export const view = {
 	maxPixelRatio: 2,      // cap for Retina screens
 };
 
+// The LED portal page (portal.html): the box tunnel of aaw-virtual-demo (its js/config.js
+// portalW, portalH, portalDepth, portalFrame, portalMouth, portalLine). Its two LED walls show
+// the wall image: 2 x depth by height is exactly the 6 x 2.5 m wall (wallSizeX x wallSizeY),
+// the left half on the left wall, the right half on the right wall. Not touchable.
+export const portal = {
+	width: 3,              // inside width (m)
+	height: 2.5,           // inside height = LED wall height (m)
+	depth: 3,              // length of the tunnel = LED wall width (m)
+	frame: 0.12,           // Matrix frame around the walls and the roof (m)
+	mouth: [0.9, 0.5, 0.2],// the black front at each end: reaches this far beside and above, this thick (m)
+	line: 0.035,           // white light line round each opening and across the floor (m)
+	seed: 11,              // portalSeed in the virtual demo: other forms than the touch wall
+	imageWidth: 1280,      // pixels across the wall image, times the pixel ratio (max 2)
+};
+
 // Phone filters: every phone gets its own zone on the wall (/project1/filter_zones).
 export const zones = {
 	radius: 0.9,           // Zoneradius     zone radius (m)

@@ -22,6 +22,7 @@ RPLIDAR C1 ─USB─► bridge/lidar.js ─► bridge/server.js (inside the Vite
   src/lidar/lidar.js      connection, reconnect, stall watchdog, saved calibration
     src/lidar/pipeline.js   detect.js → tracker.js → calibrator → [{ id, x, y }] in 0..1
   src/wall/main.js        flow: setup → calibrate → verify → live; passes touches on
+    src/wall/engine.js      builds the particle wall and runs one frame (shared with portal.html)
     src/wall/touch.js       setLidar(): 0..1 → wall metres → slots {x, y, s, r, vx, vy} (TD logic)
       src/wall/network.js     taps + phone products → materials.js (4 anchored slots) +
                               links.js + words.js → hand data texture (8 × 7)
@@ -59,6 +60,8 @@ particle canvas). `main.js` passes it to `touch.setLidar()` while the stage is `
 | `src/wall/` | Particle wall. `main.js` holds the application flow, keys and the frame order. |
 | `src/wall/materials.js`, `links.js`, `words.js` | Pure (no Three.js): which material each hand shows, bridges, innovation words. Tested in `network.test.js`. |
 | `src/wall/network.js` | Writes materials, links and words into the hand data texture, one column each (row layout in its header) |
+| `src/wall/engine.js` | The particle wall without input or page: loads the library, builds zones, network, compositor and both particle systems; `frame()` renders into the current render target. Used by `main.js` and `src/portal/main.js`: change the system here, not in either page. |
+| `src/portal/` | The LED portal page (`portal.html`): `model.js` the 3D tunnel (sizes `config.portal`, from aaw-virtual-demo), `main.js` the orbit view (mouse + touchpad wheel), the phones of its own room (`VITE_PORTAL_ROOM`) and the loop. Never touchable. |
 | `src/wall/overlay.js` | HTML on top: phone zone tags (not in TD). The QR code is not on the wall: `scripts/qr-pdf.js` prints it. |
 | `src/wall/compositor.js` | Render targets and the output chain; mirrors the TOP chain of `/project1/particle_field` |
 | `src/shared/` | Config (also imported by Node), library CSV, phone API address |

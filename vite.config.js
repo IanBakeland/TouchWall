@@ -13,8 +13,8 @@ export default {
 	build: {
 		chunkSizeWarningLimit: 1200, // three.js WebGPU alone is ~900 kB minified
 		rolldownOptions: {
-			// two pages: the wall and the phone filter
-			input: { wall: 'index.html', phone: 'phone.html' },
+			// three pages: the wall, the phone filter and the LED portal (3D, phones only)
+			input: { wall: 'index.html', phone: 'phone.html', portal: 'portal.html' },
 		},
 	},
 };

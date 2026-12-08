@@ -4,6 +4,9 @@
 //
 //   npm run qr-pdf                  -> ~/Downloads/TouchWall-QR.pdf
 //   npm run qr-pdf -- other.pdf     -> that file
+//   npm run qr-pdf -- --portal      -> ~/Downloads/TouchWall-Portal-QR.pdf: the LED portal's own
+//                                      code (VITE_PORTAL_ROOM, + &at=portal so the phone site puts
+//                                      "You are here" at the portal); it steers only the portal
 //
 // The PDF is written by hand (a few objects, the QR modules as vector squares, the built-in
 // Helvetica font), so it prints sharp at any size and needs no PDF library.
@@ -15,18 +18,22 @@ import { encode } from 'uqr';
 import { loadEnv } from 'vite';
 
 const env = loadEnv('production', process.cwd(), 'VITE_');
-const room = env.VITE_WALL_ROOM;
+const args = process.argv.slice(2);
+const atPortal = args.includes('--portal');
+const roomName = atPortal ? 'VITE_PORTAL_ROOM' : 'VITE_WALL_ROOM';
+const room = env[roomName];
 const page = env.VITE_PHONE_PAGE;
 if (!room || !page) {
-	console.error('Set VITE_PHONE_PAGE (.env) and VITE_WALL_ROOM (.env.local) first, see README §8.');
+	console.error(`Set VITE_PHONE_PAGE (.env) and ${roomName} (.env.local) first, see README §8.`);
 	process.exit(1);
 }
-const url = `${page}?room=${room}`;
-const out = process.argv[2] || join(homedir(), 'Downloads', 'TouchWall-QR.pdf');
+const url = `${page}?room=${room}${atPortal ? '&at=portal' : ''}`;
+const out = args.find((a) => !a.startsWith('--'))
+	|| join(homedir(), 'Downloads', atPortal ? 'TouchWall-Portal-QR.pdf' : 'TouchWall-QR.pdf');
 
 // Helvetica glyph widths (1/1000 em, from the standard AFM) for centring the text
 const WIDTHS = { ' ': 278, i: 222, j: 222, l: 222, f: 278, t: 278, r: 333, '-': 333, '.': 278, ':': 278,
-	'/': 278, m: 833, w: 722, c: 500, k: 500, s: 500, v: 500, x: 500, y: 500, z: 500, '=': 584,
+	'/': 278, '&': 667, m: 833, w: 722, c: 500, k: 500, s: 500, v: 500, x: 500, y: 500, z: 500, '=': 584,
 	I: 278, J: 500, M: 833, W: 944, C: 722, D: 722, H: 722, N: 722, R: 722, U: 722, G: 778, O: 778,
 	Q: 778, F: 611, T: 611, Z: 611, L: 556 };
 const textWidth = (s, size) => [...s].reduce((w, ch) => w + (WIDTHS[ch] ?? 556), 0) * size / 1000;

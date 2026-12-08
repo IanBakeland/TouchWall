@@ -7,6 +7,10 @@ again when they let go. Visitors can also pick a category on their **phone** via
 When nobody has touched the wall for 15 s, a **hand made of dots** appears, left then right,
 to invite the next visitor (§1, *The prompt for visitors*).
 
+**The LED portal** (`portal.html`, §8a): the same particle wall on the two LED walls of the
+walk-through portal, as a 3D model you can explore with the mouse or a touchpad. It is not
+touchable; its own printed QR code lets phones choose its materials.
+
 **Online demo:** https://ianbakeland.com/TouchWall/ (WebGPU browser needed). A web page cannot
 reach a LiDAR, so the demo uses the mouse or a finger on the screen instead; the real
 installation runs locally (§5).
@@ -239,6 +243,8 @@ The `LIDAR` environment variable picks the source:
 | `http://192.168.1.20:8010` | a bridge already running on another computer (`node bridge/server.js --host 0.0.0.0`): proxy only |
 | `off` | no bridge, e.g. with `?input=mouse` |
 
+The LED portal page is at `/portal.html` on the same server (§8a).
+
 URL options: `?input=mouse` (no LiDAR, mouse is the input, for development; the default in a
 build with `VITE_INPUT=mouse`, like the online demo), `?input=lidar` (force LiDAR mode), `?debug`
 (start with the debug view), plus the particle wall's own `?fit=wall`, `?points=`, `?t=`,
@@ -397,6 +403,40 @@ redeploy it**, or phones will steer the wrong products.
 
 ---
 
+## 8a. The LED portal page
+
+`portal.html` shows the A@W LED portal (the walk-through tunnel at the Hall 4 end of the
+bridge) as a 3D model: a box tunnel of Matrix frames, 3 m wide, 2.5 m high and 3 m deep, two
+LED walls inside, a black front with a white light line at each end. The model follows the
+portal in [aaw-virtual-demo](https://github.com/IanBakeland/aaw-virtual-demo) (sizes in
+`config.portal`). Its two LED walls show **the same particle system** as the touch wall: the
+wall's own code (`src/wall/engine.js`) renders the 6 × 2.5 m wall image into a texture, its left
+half on the left LED wall and its right half on the right one. The portal uses seed 11, so its
+forms differ from the touch wall's, as in the virtual demo.
+
+- **Looking around.** Mouse: drag to look around, scroll the wheel to zoom, right-drag or
+  shift-drag to move. MacBook touchpad: swipe with two fingers to look around, pinch to zoom.
+  Double-click starts the view over, **F** is full screen. Zoom in far enough to stand inside.
+- **Not touchable.** Clicks and drags only move the view; the particles react to phones only.
+- **Its own QR code, its own room.** The portal listens to `VITE_PORTAL_ROOM` (in `.env.local`,
+  next to `VITE_WALL_ROOM`; `?room=` overrides it). `npm run qr-pdf -- --portal` writes
+  `~/Downloads/TouchWall-Portal-QR.pdf` with the link
+  `https://ianbakeland.com/AAW_QR_Site/?room=<portal code>&at=portal`. A phone that scans it
+  steers only the portal, a phone that scans the wall's code only the wall. `&at=portal` tells
+  the visitor site that the visitor stands at the portal: its map puts *You are here* there,
+  routes start there and the texts speak of the portal and its left and right LED wall.
+- **Local only mode** (no Worker, §8): the local phone server has one room for everything, so
+  there the wall and the portal share their phones. Online, the Worker keeps them apart.
+
+```bash
+npm run dev          # then open http://localhost:5173/portal.html
+```
+
+It needs WebGPU like the wall, and it simulates the whole wall (400 000 + 480 000 particles)
+on top of drawing the model, so use the event's computer or a recent Mac.
+
+---
+
 ## 9. Tests
 
 ```bash
@@ -471,6 +511,7 @@ src/
     lidar.js           bridge connection, reconnects, watchdog, saved calibration
   ops/               operator screens (setup, calibrate, verify, debug)
   wall/              the particle wall (Particle_Web_Final) + LiDAR flow in main.js
+    engine.js          builds and runs the particle wall each frame (wall and portal)
     touch.js           touch slots: fades, follow delay, hand velocity
     invite.js          the dot-hand call to touch after 15 s without a touch
     particles.js       the web (400 000 particles)
@@ -487,8 +528,9 @@ src/
                        density, folds, grade, glow, sprite, noise
   shared/            config, photo library, phone API address (wall, phone page, servers)
   phone/             the phone page
+  portal/            the LED portal page: main.js (view, phones, loop), model.js (3D model)
 server/            Vite plugins: phone server (+ hub.js, zoneSessions.js), LiDAR bridge
-scripts/qr-pdf.js  the printable phone QR code (npm run qr-pdf)
+scripts/qr-pdf.js  the printable phone QR codes (npm run qr-pdf, -- --portal for the portal)
 worker/            Cloudflare Worker for phones online (existing deployment)
 public/photos/     213 product photos + cutout/ (cut-outs) + depth/ (depth maps) + photos.csv,
                    groups.csv, concepts.csv (short wall names), colors.csv (product colours)
