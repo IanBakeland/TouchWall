@@ -20,6 +20,7 @@ import {
 	view, zones as zoneConfig,
 } from '../shared/config.js';
 import { createEngine } from '../wall/engine.js';
+import { frameDrawn, ready, recover, startWatchdog } from '../shared/watchdog.js';
 import { connectPhones } from '../wall/phoneLink.js';
 import { wallRoom } from '../shared/phoneApi.js';
 import { createPortalModel } from './model.js';
@@ -36,6 +37,7 @@ const NO_TOUCH = Array.from({ length: MAX_TOUCHES }, () => ({ x: 0, y: 0, s: 0, 
 init().catch((err) => {
 	console.error(err);
 	showMessage(`Could not start: ${err.message}`);
+	if (window.touchwallApp) recover(`start failed: ${err.message}`); // the desktop app tries again
 });
 
 async function init() {
@@ -53,10 +55,10 @@ async function init() {
 	// No tone mapping: it would change the wall's colours.
 	renderer.toneMapping = THREE.NoToneMapping;
 	renderer.outputColorSpace = THREE.SRGBColorSpace;
+	// a GPU reset: start the page again (watchdog.js)
 	renderer.onDeviceLost = (info) => {
-		console.error('WebGPU device lost:', info.message);
 		showMessage('The graphics card was reset. Restarting…');
-		setTimeout(() => location.reload(), 2000);
+		recover(`WebGPU device lost: ${info.message}`);
 	};
 
 	const params = new URLSearchParams(location.search);
@@ -167,7 +169,10 @@ async function init() {
 	let time = 0;
 	let last = performance.now();
 	window.portal = { renderer, engine, camera, controls }; // for debugging in the browser console
+	let frames = 0;
 	renderer.setAnimationLoop(() => {
+		frameDrawn();
+		if (++frames === 2) ready(); // the first frame also compiles the shaders
 		const now = performance.now();
 		const dt = Math.min((now - last) / 1000, 0.1); // capped like the wall's
 		last = now;
@@ -181,6 +186,7 @@ async function init() {
 		controls.update();
 		renderer.render(scene, camera);
 	});
+	startWatchdog();
 }
 
 function showMessage(text) {

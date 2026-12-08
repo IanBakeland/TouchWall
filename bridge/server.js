@@ -23,7 +23,7 @@ import { parseArgs } from 'node:util';
 import { fakeScan, roomRays } from './fake.js';
 import { findPort, openLidar } from './lidar.js';
 
-const CALIBRATION = fileURLToPath(new URL('calibration.json', import.meta.url));
+const CALIBRATION = fileURLToPath(new URL('calibration.json', import.meta.url));   // default place
 const MAX_CALIBRATION_BYTES = 4096; // a calibration is ~300 bytes; anything bigger is not one
 const RETRY_MS = 2000;              // wait before looking for the lidar again
 const KEEPALIVE_MS = 5000;          // SSE comment that keeps an idle stream (and any proxy) open
@@ -33,7 +33,8 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const round2 = (x) => Math.round(x * 100) / 100;
 
 // device: serial port path, empty = auto-detect. fake: simulated wall, no hardware.
-export function createBridge({ device = '', fake = false } = {}) {
+// calibration: where the wall calibration is saved (the Electron app keeps it in its user folder).
+export function createBridge({ device = '', fake = false, calibration = CALIBRATION } = {}) {
 	const pages = new Set(); // open /lidar/scan responses
 	let latest = '';         // last message, sent at once to a page that connects
 	let stopped = false;
@@ -99,8 +100,8 @@ export function createBridge({ device = '', fake = false } = {}) {
 		// The page checks the contents itself; here only the shape and the size.
 		if (!value || typeof value !== 'object' || Array.isArray(value)) return reply(res, 400, { error: 'not a JSON object' });
 		// Write to a temporary file and rename: a crash mid-write never leaves half a file.
-		await writeFile(`${CALIBRATION}.tmp`, body);
-		await rename(`${CALIBRATION}.tmp`, CALIBRATION);
+		await writeFile(`${calibration}.tmp`, body);
+		await rename(`${calibration}.tmp`, calibration);
 		reply(res, 204);
 	}
 
@@ -116,7 +117,7 @@ export function createBridge({ device = '', fake = false } = {}) {
 				return;
 			}
 			if (path === '/lidar/calibration' && req.method === 'GET') {
-				readFile(CALIBRATION)
+				readFile(calibration)
 					.then((body) => reply(res, 200, body))
 					.catch(() => reply(res, 200, {})); // nothing saved yet: not an error
 				return;

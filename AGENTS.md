@@ -64,9 +64,10 @@ particle canvas). `main.js` passes it to `touch.setLidar()` while the stage is `
 | `src/portal/` | The LED portal page (`portal.html`): `model.js` the 3D tunnel (sizes `config.portal`, from aaw-virtual-demo), `main.js` the orbit view (mouse + touchpad wheel), the phones of its own room (`VITE_PORTAL_ROOM`) and the loop; it overrides a few config values before `createEngine()` (smaller materials, three places per LED wall, six materials at once: `config.portal`). Never touchable. |
 | `src/wall/overlay.js` | HTML on top: phone zone tags (not in TD). The QR code is not on the wall: `scripts/qr-pdf.js` prints it. |
 | `src/wall/compositor.js` | Render targets and the output chain; mirrors the TOP chain of `/project1/particle_field` |
-| `src/shared/` | Config (also imported by Node), library CSV, phone API address |
+| `src/shared/` | Config (also imported by Node), library CSV, phone API address, `watchdog.js` (watchdog layer 1: `frameDrawn()` every frame, `ready()` when the page shows what it should, `recover(reason)`) |
+| `electron/` | Desktop apps (README §5a): `main.js` serves `dist/` + the bridge on 127.0.0.1, watchdog layers 2-3 (heartbeat, crash events, hidden replacement window swapped in on `ready`), `settings.json` + logs in the user folder; `preload.cjs` the page's only link; `builder-portal.cjs` the portal app's build config. One main process, two apps (`touchwallApp` in package.json, `--app=` in development). |
 | `worker/`, `wrangler.toml` | Cloudflare Worker for phones online (existing deployment) |
-| `.github/workflows/` | `test.yml` (tests + build on every push), `pages.yml` (mouse-input demo on GitHub Pages from `main`) |
+| `.github/workflows/` | `test.yml` (tests + build on every push), `pages.yml` (mouse-input demo on GitHub Pages from `main`), `release.yml` (desktop apps for macOS + Windows on a `v*` tag → GitHub Release) |
 | `test/` | `node:test` tests |
 
 ## 4. Commands
@@ -81,6 +82,8 @@ npm test               # node --test test/*.test.js
 npm run build
 node bridge/lidar.js               # hardware check
 node bridge/server.js --fake       # bridge alone on 127.0.0.1:8010
+npm run app:wall -- --lidar=fake   # the desktop wall app (Electron), also app:portal
+npm run dist:wall                  # its installer in release/, also dist:portal
 ```
 
 "Done" means `npm test` and `npm run build` pass, the page runs with 0 console errors, and
@@ -163,7 +166,8 @@ If you could not do the browser or hardware check, say so.
 - Run `npm test` and `npm run build` before committing.
 - No AI co-author or attribution lines.
 - Never amend, rebase or force-push pushed commits. Never commit `node_modules/`, `dist/`,
-  `.env.local`, `bridge/calibration.json`, `.claude/settings.local.json`. The committed `.env`
+  `.env.local`, `bridge/calibration.json`, `.claude/settings.local.json`, `release/`. Room codes
+  are never built into a release (public): the desktop apps read them from `settings.json`. The committed `.env`
   holds only public addresses (phones online by default); secrets never go there.
 
 ## 9. Pitfalls

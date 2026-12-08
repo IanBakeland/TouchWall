@@ -1,9 +1,12 @@
 {
   "name": "touchwall",
+  "productName": "TouchWall",
   "version": "0.1.0",
   "private": true,
   "description": "A@W Materiaalmuur with LiDAR touch: the Three.js WebGPU particle wall, steered by touching a real wall",
+  "author": "Ian Bakeland",
   "type": "module",
+  "main": "electron/main.js",
   "scripts": {
     "dev": "vite",
     "dev:fake": "LIDAR=fake vite",
@@ -11,19 +14,69 @@
     "start": "vite build && vite preview",
     "preview": "vite preview",
     "test": "node --test \"test/*.test.js\"",
-    "qr-pdf": "node scripts/qr-pdf.js"
+    "qr-pdf": "node scripts/qr-pdf.js",
+    "app:wall": "vite build && electron . --app=wall",
+    "app:portal": "vite build && electron . --app=portal",
+    "dist:wall": "vite build && electron-builder --publish never",
+    "dist:portal": "vite build && electron-builder --publish never --config electron/builder-portal.cjs"
   },
   "dependencies": {
-    "lil-gui": "0.21.0",
-    "serialport": "13.0.0",
-    "three": "0.187.0",
-    "uqr": "0.1.3"
+    "serialport": "13.0.0"
   },
   "devDependencies": {
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0",
+    "lil-gui": "0.21.0",
+    "three": "0.187.0",
+    "uqr": "0.1.3",
     "vite": "8.4.0",
     "wrangler": "4.170.0"
   },
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
+  },
+  "build": {
+    "appId": "com.ianbakeland.touchwall.wall",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/main.js",
+      "electron/preload.cjs",
+      "bridge/*.js",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.graphics-design",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "artifactName": "TouchWall-${version}-mac-${arch}.${ext}"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "TouchWall-Setup-${version}-win-${arch}.${ext}"
+    }
   }
 }

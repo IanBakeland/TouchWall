@@ -41,6 +41,7 @@ import { wallRoom } from '../shared/phoneApi.js';
 import { createOverlay } from './overlay.js';
 import { createLidar } from '../lidar/lidar.js';
 import { createOps } from '../ops/ops.js';
+import { frameDrawn, ready, recover, startWatchdog } from '../shared/watchdog.js';
 
 const canvas = document.querySelector('#wall');
 const message = document.querySelector('#message');
@@ -48,6 +49,7 @@ const message = document.querySelector('#message');
 init().catch((err) => {
 	console.error(err);
 	showMessage(`Could not start: ${err.message}`);
+	if (window.touchwallApp) recover(`start failed: ${err.message}`); // the desktop app tries again
 });
 
 async function init() {
@@ -67,11 +69,10 @@ async function init() {
 	renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 	renderer.setClearColor(0x000000, 1);
 	// The wall runs unattended for days. If the GPU is reset (driver update, sleep, crash)
-	// the WebGPU device is gone and the image would freeze, so start the page again.
+	// the WebGPU device is gone and the image would freeze, so start the page again (watchdog.js).
 	renderer.onDeviceLost = (info) => {
-		console.error('WebGPU device lost:', info.message);
 		showMessage('The graphics card was reset. Restarting…');
-		setTimeout(() => location.reload(), 2000);
+		recover(`WebGPU device lost: ${info.message}`);
 	};
 
 	const params = new URLSearchParams(location.search);
@@ -225,7 +226,11 @@ async function init() {
 	let fpsTime = 0;
 	let fpsFrames = 0;
 
+	let liveFrames = 0;
 	renderer.setAnimationLoop(() => {
+		frameDrawn();
+		// ready for the watchdog's window swap: the wall has drawn, or an operator is needed
+		if (stage === 'calibrate' || stage === 'verify' || (stage === 'live' && ++liveFrames >= 2)) ready();
 		const now = performance.now();
 		// Capped: after a hidden tab or a long hitch, one huge step would make the touch
 		// fades and the camera jump. The shader clamps its own spring step further.
@@ -255,6 +260,7 @@ async function init() {
 			fpsTime = 0;
 		}
 	});
+	startWatchdog();
 	particlesReady = true;
 	stats.particles = 'ready';
 	if (lidar) advance();

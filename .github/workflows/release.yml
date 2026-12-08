@@ -1,0 +1,59 @@
+# Builds the two desktop apps (README, Desktop apps) for macOS and Windows and publishes them as a
+# GitHub Release. Runs when a version tag is pushed:
+#   npm version 1.0.0 --no-git-tag-version   (sets package.json), commit, then
+#   git tag v1.0.0 && git push origin v1.0.0
+# Each app is built on its own operating system (electron-builder: native modules and installers
+# are built per platform). No room codes are built in: the release is public, the app reads its
+# room from its settings file. The apps are not code signed (see README).
+name: Release desktop apps
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+        app: [wall, portal]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist:${{ matrix.app }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.app }}-${{ matrix.os }}
+          path: |
+            release/*.dmg
+            release/*.exe
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the release
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: apps
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" apps/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "TouchWall $GITHUB_REF_NAME" \
+            --notes "Two desktop apps, each for macOS (Apple Silicon) and Windows (x64): **TouchWall** (the touch wall with its LiDAR) and **TouchWall LED Portal**. Electron apps with watchdogs for stability. Not code signed: see the README, Desktop apps, for the first start."

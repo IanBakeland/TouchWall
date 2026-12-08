@@ -14,7 +14,7 @@ touchable; its own printed QR code lets phones choose its materials.
 
 **Online demo:** https://ianbakeland.com/TouchWall/ (WebGPU browser needed). A web page cannot
 reach a LiDAR, so the demo uses the mouse or a finger on the screen instead; the real
-installation runs locally (§5).
+installation runs locally (§5), or as a **desktop app for macOS and Windows** (§5a).
 
 This project combines two earlier prototypes into one installation:
 
@@ -138,12 +138,15 @@ it stays clear on a projection; *Invite Size* (`touch.inviteScale`) sets the siz
 | Touch processing | Plain **JavaScript** modules (`src/lidar/`) | Pure functions, so the full pipeline is unit-tested in Node and replayed against a simulated wall. Costs ~0.01 ms per revolution, so it runs on the main thread. |
 | Rendering | **Three.js 0.187 WebGPU** (`WebGPURenderer`, TSL, WGSL compute) | 400 000 particles simulated on the GPU in one compute pass, ported line by line from TouchDesigner. |
 | App / server | **Vite 8** | Serves the page, hosts the local phone server and runs the LiDAR bridge, all from one command. |
+| Desktop apps | **Electron 45** + **electron-builder 26** | The wall and the portal as installable apps for macOS and Windows, with a three-layer watchdog that restarts a frozen or crashed page without a blank screen (§5a). Electron 45 is a current Chromium, so WebGPU is on. |
 | UI | lil-gui (parameter panel), 2D canvas (operator screens), uqr (QR code) | Small, already used by the particle wall. |
 | Phones online | **Cloudflare Worker** + Durable Object (existing deployment) | One shared state per wall, free plan; see §8. |
 | Tests | `node:test` | Built into Node: no test framework to install. |
 
 The particle wall's dependencies (`three`, `lil-gui`, `uqr`, `vite`, `wrangler`) are the same
-versions as in ThreeToTouchDesigner. The only one added is `serialport`, for the bridge.
+versions as in ThreeToTouchDesigner. Added: `serialport` for the bridge, and `electron` +
+`electron-builder` for the desktop apps (§5a). `serialport` is the only run-time dependency of the
+apps: everything the page needs is bundled by Vite into `dist/`.
 
 ### Why the bridge is Node.js
 
@@ -265,6 +268,79 @@ build with `VITE_INPUT=mouse`, like the online demo), `?input=lidar` (force LiDA
 | **D** | Debug view: rings under touches, scan view and a stats panel, also over the live wall |
 | **H** | Particle parameter panel |
 | **F** / **U** / **T** | Full screen / hide zone tags / test touch |
+
+---
+
+## 5a. Desktop apps (Electron, with watchdogs)
+
+TouchWall also comes as **two desktop apps, for macOS and Windows**: **TouchWall** (the touch wall,
+with the LiDAR bridge built in) and **TouchWall LED Portal** (the portal page, §8a). They are
+**Electron apps with watchdogs for stability**: an installation runs for days, so the app
+notices a frozen page, a GPU reset or a crash by itself and starts again, without a blank screen.
+Download them from **[Releases](https://github.com/IanBakeland/TouchWall/releases)**:
+
+| File | App |
+|---|---|
+| `TouchWall-<version>-mac-arm64.dmg` / `TouchWall-Setup-<version>-win-x64.exe` | the touch wall |
+| `TouchWall-LED-Portal-<version>-mac-arm64.dmg` / `TouchWall-LED-Portal-Setup-<version>-win-x64.exe` | the LED portal |
+
+No Node.js, browser or terminal is needed: the app serves its own pages and runs the LiDAR bridge
+inside itself, on `127.0.0.1` only (no firewall prompt). It starts full screen and keeps the screen
+awake. **F11** toggles full screen (the page's own **F** works too); quitting the window quits the app.
+Only one copy runs at a time. The Mac build is for Apple Silicon (M1 and newer).
+
+**The watchdogs** (three layers, the same design as the Kinect wall in
+[WindowsKinectProjects](https://github.com/IanBakeland/WindowsKinectProjects)):
+
+1. **In the page** (`src/shared/watchdog.js`): the WebGPU device is lost or the page could not
+   start, the render loop drew nothing for 3.5 s, under 3 fps for 8 s, or the memory is almost full.
+   Then it asks the app for a fresh start. In a plain browser it reloads the page instead.
+2. **In the app** (`electron/main.js`): the page sends a heartbeat every second; 6.5 s without one
+   (a frozen page), no heartbeat within 60 s of starting, or Chromium reporting a crashed page, an
+   unresponsive window or a crashed GPU process, all lead to a restart.
+3. **The seamless swap**: the new window loads hidden behind the old one and is only shown once it
+   has drawn (the wall: live or waiting for the operator), then the old window is removed. The wall
+   keeps its calibration, so it goes straight back to live.
+
+Every start, restart and its reason is written to `logs/watchdog.log` in the app's user folder.
+
+**Settings.** On its first start the app writes `settings.json` in its user folder: on a Mac
+`~/Library/Application Support/TouchWall/` (or `TouchWall LED Portal/`), on Windows
+`%APPDATA%\TouchWall\` (or `TouchWall LED Portal\`). Edit it and restart the app:
+
+| Key | | |
+|---|---|---|
+| `room` | `""` | the fixed room code of a printed QR code (§8). Empty: the app makes a code and keeps it. Codes are never built into the app, because the release is public. |
+| `lidar` | `""` | wall only: `""` find the lidar, `"fake"` the simulated wall, `"off"`, or a port (`/dev/cu.usbserial-110`, `COM3`) |
+| `input` | `"lidar"` | wall only: `"mouse"` uses the mouse instead (no setup screens) |
+| `fullscreen` | `true` | start full screen |
+
+Each can also be given as an argument, e.g. `TouchWall.exe --lidar=fake --fullscreen=false`. The
+wall's calibration is saved in the same folder (`calibration.json`).
+
+**First start: the apps are not code signed** (signing needs a paid Apple Developer or Windows
+certificate). On a **Mac**, open the dmg, drag the app to Applications, then right-click the app,
+choose **Open** and confirm (or System Settings → Privacy & Security → **Open Anyway**). On
+**Windows**, SmartScreen shows *Windows protected your PC*: click **More info** → **Run anyway**.
+Both only ask once.
+
+**Building them yourself:**
+
+```bash
+npm run app:wall       # build the pages and run the wall app (development; add -- --lidar=fake)
+npm run app:portal     # the same for the portal app
+npm run dist:wall      # installer for this computer in release/ (dmg on a Mac, exe on Windows)
+npm run dist:portal
+```
+
+A build on your own computer takes the room codes from `.env.local` (§8); keep such a build to
+yourself. The release on GitHub is built without them.
+
+On a Mac whose Desktop syncs with iCloud, signing fails inside the synced folder (iCloud adds
+Finder attributes that `codesign` refuses): build with `-- -c.directories.output=/tmp/touchwall-release`.
+**A release** is built by GitHub Actions (`.github/workflows/release.yml`) on macOS and Windows when
+a version tag is pushed: set the version in `package.json`, commit, then
+`git tag v1.0.0 && git push origin v1.0.0`. The four installers appear under Releases.
 
 ---
 
@@ -511,7 +587,9 @@ back. Detection thresholds may need tuning on site (§11).
 ## 10. Project structure
 
 ```
-bridge/            LiDAR bridge (Node, runs inside the Vite server)
+electron/          the desktop apps (§5a): main.js (server, windows, watchdog layers 2-3),
+                   preload.cjs (the page's only link to the app), builder-portal.cjs
+bridge/            LiDAR bridge (Node, runs inside the Vite server or the desktop app)
   lidar.js           RPLIDAR C1 serial protocol (serialport)
   server.js          /lidar/scan SSE, /lidar/calibration; also runs on its own
   fake.js            the simulated wall and its 48 s visitor script
@@ -538,7 +616,8 @@ src/
     photos.js          photo, cut-out, depth and text textures
     shaders/           WGSL: sim (shared physics), particles, reveal, words, composite,
                        density, folds, grade, glow, sprite, noise
-  shared/            config, photo library, phone API address (wall, phone page, servers)
+  shared/            config, photo library, phone API address (wall, phone page, servers),
+                     watchdog.js (watchdog layer 1, wall and portal)
   phone/             the phone page
   portal/            the LED portal page: main.js (view, phones, loop), model.js (3D model)
 server/            Vite plugins: phone server (+ hub.js, zoneSessions.js), LiDAR bridge
