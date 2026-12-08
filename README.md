@@ -312,15 +312,45 @@ gone, the wall keeps running without zones, and the other way round.
   innovation forms that product, **All** leaves the wall. TouchWall's own `phone.html` stays
   online at `https://ianbakeland.com/TouchWall/phone.html` and works with the same rooms. Phones on any Wi-Fi or on 4G / 5G can join; the wall computer needs
   internet for this. Each wall gets a random room code (kept in the browser) inside the QR
-  code, so only people who see the wall can steer it. For a **printed QR code**, fix the code
-  in `.env.local` (`VITE_WALL_ROOM=` 8–64 letters, digits, `-` or `_`; not committed, so the
-  code stays off GitHub) and print `https://ianbakeland.com/AAW_QR_Site/?room=<that code>`.
-  `?room=` in the wall's URL still wins.
+  code, so only people who see the wall can steer it. For a printed QR code, fix the code
+  (below).
 - **Local only (no internet at the venue):** create `.env.local` with empty
   `VITE_PHONE_SERVER=` and `VITE_PHONE_PAGE=` lines and restart `npm start`. The Vite server
   then runs the phone server itself and the QR code holds the computer's Wi-Fi address;
   phones must be on the same network. They get TouchWall's own `phone.html`: the visitor site
   is on HTTPS and browsers do not let it call a server on the local network.
+
+### A printed QR code (fixed room code)
+
+The QR code on the wall holds a room code. By default that code is random and kept in the
+browser, so it changes on another computer, in another browser or after clearing the
+browser's data. A printed QR code needs a code that never changes:
+
+1. **Set the code** in `.env.local` in the TouchWall folder (create the file if it is not
+   there):
+
+   ```bash
+   VITE_WALL_ROOM=your-own-code-here
+   ```
+
+   Pick 8 to 64 letters, digits, `-` or `_` (the Worker refuses anything else), for example
+   with `openssl rand -hex 8`.
+2. **Restart the wall** (`npm start`): the code is built into the page.
+3. **Check it**: the QR code on the wall now opens
+   `https://ianbakeland.com/AAW_QR_Site/?room=<your code>`.
+4. **Print that link as a QR code**, with any QR generator, or photograph the one on the wall.
+
+Keep in mind:
+
+- **Never commit the code.** `.env.local` is not committed on purpose: this repository is
+  public, and anyone who knows the code can steer the wall from anywhere. For the same reason
+  the code is not in this README.
+- **Another wall computer** needs the same `.env.local`; copy it along, or the printed QR code
+  steers nothing.
+- **`?room=` in the wall's URL** still overrides the fixed code, for a one-off test.
+- **A new code** (for instance when a photo of the QR code goes round online): change the
+  value, restart, and print the new QR code. The old prints then stop working.
+- The online demo on GitHub Pages has no `.env.local`, so it keeps its random code.
 
 **Online demo (GitHub Pages):** `.github/workflows/pages.yml` builds the wall with
 `VITE_INPUT=mouse` and the same Worker address on every push to `main` and publishes it at
@@ -467,6 +497,7 @@ docs/              screenshots, mounting diagram
 | Black page, "no WebGPU" | Use a recent Chrome or Edge. |
 | Page reloads by itself | Running `npm run dev` while files change. Use `npm start` at the event. |
 | QR code missing | No phone server reachable (see §8). The wall works without it. |
+| Phones open the printed QR code but the wall does not react | The wall runs with another room code: `.env.local` is missing on this computer, `VITE_WALL_ROOM` differs from the print, the wall was not restarted after the change, or the wall's URL has `?room=` (§8, *A printed QR code*). |
 
 **Physical limits** (from the LiDAR's single scan plane):
 
