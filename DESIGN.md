@@ -21,8 +21,8 @@ into one sharp product.
 - **Calm, never busy.** Everything fades and drifts; nothing flashes, pops or cuts. A touch
   builds up over about a second, and the wall forgives jitter in the sensor.
 - **Material first.** The only colours come from the 213 product photos.
-- **Two audiences, two interfaces.** Visitors see only the particles, the QR join panel and
-  the phone zone tags. The operator gets a separate, clearly technical layer that is
+- **Two audiences, two interfaces.** Visitors see only the particles and the phone zone
+  tags; the QR code to join with a phone is printed next to the wall. The operator gets a separate, clearly technical layer that is
   never shown during normal operation.
 
 ## 2. The particle image
@@ -80,10 +80,10 @@ look smaller relative to the image.
 |---|---|---|
 | Background | `#000000` | wall, setup screens |
 | Content | the product photos (25 A@W categories) | `public/photos/` |
-| Accent | `#0072B6` Belgium blue (Pantone 300) | join panel bar, phone selection, the place on the fallback phone page; operator: current target, current stage, touch rings, calibrated area, debug panel bar |
+| Accent | `#0072B6` Belgium blue (Pantone 300) | phone selection, the place on the fallback phone page; operator: current target, current stage, touch rings, calibrated area, debug panel bar |
 | Text | `#FFFFFF` titles, `#8C8C8C` labels (`--muted`) | overlay, operator screens |
 | Operator status | `#3FAE6A` ok, `#E0523A` problem / outside, `#5C5C5C` not yet | checklist, verify counts, rings outside the image |
-| Panels | black at 72–78 % with a 3 px accent bar | join panel (left bar), debug panel (right bar) |
+| Panels | black at 72–78 % with a 3 px accent bar | debug panel (right bar) |
 
 The accent stays a detail on the public wall. On the operator screens it marks "this is
 active / this is the calibrated area". Red is only used on operator screens, never on the
@@ -105,7 +105,7 @@ photo ids; the shader relies on that. Add photos by editing the files; no code c
 
 All interface text uses **Helvetica** (`'Helvetica Neue', Helvetica, Arial`):
 
-- Public overlay (join panel, zone tags): bold uppercase titles, light running text, wide
+- Public overlay (zone tags): bold uppercase titles, light running text, wide
   letter spacing for small labels; size `clamp(11px, 0.85vw, 22px)` so it reads on a laptop
   and on a 7 m wall.
 - Operator screens: the same family on canvas, sized from the image width (1.2 %, 12–28 px):
@@ -127,18 +127,18 @@ both from ThreeToTouchDesigner:
 - **Zone tags** on the wall: the category in bold uppercase, for a phone that picked a
   subcategory. No zone number: in user tests "ZONE 03" meant nothing to visitors. They sit
   just above their zone and fade with it. A
-  picked product gets no HTML tag: its name is written in particles above the material, the
-  same as for a touch, so the wall has one text style for materials.
-- **On the phone**: the A@W visitor site (AAW_QR_Site, its own DESIGN.md), which the QR code
-  opens. It shows each pick by its name (as the tag writes it) and its place on the wall
+  picked product gets no HTML tag: its name appears above the material, the same as for a
+  touch, so the wall has one text style for materials.
+- **On the phone**: the A@W visitor site (AAW_QR_Site, its own DESIGN.md), which the printed
+  QR code opens. It shows each pick by its name (as the tag writes it) and its place on the wall
   ("Now on the wall, left"): `ZONE_PLACES` in `config.js`, from where each slot sits across
   the image (`ZONE_SLOTS`). Without internet the QR code opens `phone.html` instead: a grid
   of category cards (first photo under a dark gradient; selected = blue) and a product list
   with thumbnail, title and exhibitor.
 
-The **join panel** (bottom left) shows the A@W mark, "The material network", the QR code and
-"n of 6 phones on the wall". It appears only while a phone server is reachable; **U** hides tags
-and panel.
+The **QR code** is not on the wall: it is printed (`npm run qr-pdf`, an A4 PDF with the code,
+"Scan the code with your phone camera." and the link), so the image has nothing on top of
+it. **U** hides the zone tags.
 
 ## 7. Interaction feedback
 
@@ -192,8 +192,8 @@ view near the bottom, and key hints at the bottom.
 
 ## 9. Public-facing interface
 
-In live mode visitors see only the particle wall, the QR join panel and the phone zone
-tags. No cursor feedback, no touch rings, no status text, no error messages: if the
+In live mode visitors see only the particle wall and the phone zone tags (the QR code is
+printed). No cursor feedback, no touch rings, no status text, no error messages: if the
 LiDAR fails, the wall keeps flowing as an ambient image until it is back. Error text
 (`#message`) appears only for problems that stop the wall itself (no WebGPU, GPU reset).
 

@@ -59,7 +59,7 @@ particle canvas). `main.js` passes it to `touch.setLidar()` while the stage is `
 | `src/wall/` | Particle wall. `main.js` holds the application flow, keys and the frame order. |
 | `src/wall/materials.js`, `links.js`, `words.js` | Pure (no Three.js): which material each hand shows, bridges, innovation words. Tested in `network.test.js`. |
 | `src/wall/network.js` | Writes materials, links and words into the hand data texture, one column each (row layout in its header) |
-| `src/wall/overlay.js` | HTML on top: phone join card with the QR code, zone tags (not in TD) |
+| `src/wall/overlay.js` | HTML on top: phone zone tags (not in TD). The QR code is not on the wall: `scripts/qr-pdf.js` prints it. |
 | `src/wall/compositor.js` | Render targets and the output chain; mirrors the TOP chain of `/project1/particle_field` |
 | `src/shared/` | Config (also imported by Node), library CSV, phone API address |
 | `worker/`, `wrangler.toml` | Cloudflare Worker for phones online (existing deployment) |

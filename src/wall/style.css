@@ -43,75 +43,6 @@ body {
 	display: none !important;
 }
 
-/* ---------- join panel ---------- */
-
-#join {
-	position: fixed;
-	left: calc(var(--ui) * 2);
-	bottom: calc(var(--ui) * 2);
-	padding: calc(var(--ui) * 1.2) calc(var(--ui) * 1.4);
-	background: rgb(0 0 0 / 0.72);
-	border-left: 3px solid var(--accent);
-	backdrop-filter: blur(6px);
-	pointer-events: none; /* touches go through to the wall */
-	font-size: var(--ui);
-	line-height: 1.35;
-	animation: rise 0.8s ease-out;
-}
-
-.join-mark {
-	font-weight: 700;
-	font-size: 0.9em;
-	line-height: 1;
-	margin-bottom: 1em;
-}
-
-.join-title {
-	font-weight: 700;
-	font-size: 1.6em;
-	line-height: 1.05;
-	letter-spacing: -0.01em;
-	text-transform: uppercase;
-	margin: 0 0 0.4em;
-}
-
-.join-qr {
-	width: calc(var(--ui) * 9);
-	margin: 0.2em 0 0.8em;
-}
-
-.join-qr svg {
-	display: block;
-	width: 100%;
-	height: auto;
-}
-
-.join-text {
-	margin: 0;
-	font-weight: 300;
-	color: #cfcfcf;
-}
-
-.join-url:empty {
-	display: none;
-}
-
-.join-url {
-	font-weight: 700;
-	font-size: 1.45em;
-	color: var(--accent);
-	margin: 0.25em 0 0.6em;
-	font-variant-numeric: tabular-nums;
-}
-
-.join-count {
-	margin: 0;
-	font-size: 0.8em;
-	letter-spacing: 0.12em;
-	text-transform: uppercase;
-	color: var(--muted);
-}
-
 /* ---------- zone tags ---------- */
 
 #tags {
@@ -233,15 +164,7 @@ body {
 	}
 }
 
-@keyframes rise {
-	from {
-		opacity: 0;
-		transform: translateY(10px);
-	}
-}
-
 @media (prefers-reduced-motion: reduce) {
-	#join,
 	.invite-hand {
 		animation: none;
 	}

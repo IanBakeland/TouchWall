@@ -1,24 +1,18 @@
-// HTML layer on top of the wall: how to join with a phone and a name tag per phone zone.
-// Neither is in TouchDesigner (there the phone URL is only in LEESMIJ.txt); added so visitors
-// see that the wall can be steered from a phone, and which zone is theirs. The innovation
-// words are drawn on the GPU, as in TouchDesigner (words.wgsl).
+// HTML layer on top of the wall: a name tag per phone zone. Not in TouchDesigner; added so
+// visitors see which zone is theirs. How to join with a phone is on a printed QR code
+// (npm run qr-pdf), not on the wall. The innovation words are drawn on the GPU, as in
+// TouchDesigner (words.wgsl).
 //
 // Plain DOM instead of drawing text on the GPU: text stays sharp at every size, is
 // readable for screen readers, and costs nothing while it does not change.
 
 import * as THREE from 'three/webgpu';
-import { renderSVG } from 'uqr';
 
 const TAG_MIN_STRENGTH = 0.02; // below this a fading zone hides its tag
 
 // cfg = shared zone config, read live: tags sit on the zone's edge (cfg.radius, m),
 // not on top of the formation.
 export function createOverlay({ canvas, camera, library, cfg }) {
-	const join = document.querySelector('#join');
-	const joinUrl = document.querySelector('#join-url');
-	const joinText = document.querySelector('#join-text');
-	const joinQr = document.querySelector('#join-qr');
-	const joinCount = document.querySelector('#join-count');
 	const tagLayer = document.querySelector('#tags');
 	const point = new THREE.Vector3();
 
@@ -43,35 +37,11 @@ export function createOverlay({ canvas, camera, library, cfg }) {
 	}
 
 	let visible = true;
-	let online = false;
-	let url = '';
-
-	function renderJoin() {
-		join.hidden = !visible || !online || !url;
-	}
 
 	return {
-		setOnline(value) {
-			online = value;
-			renderJoin();
-		},
-		// url = the phone page. Local (lan = true) it is a short address people can also
-		// type, valid on this Wi-Fi only; online it holds the room code, so only the QR code.
-		setJoin(value, lan) {
-			if (value === url) return;
-			url = value;
-			// the SVG is generated here from our own URL, never from outside input
-			joinQr.innerHTML = renderSVG(url, { border: 2, ecc: 'M' });
-			joinText.textContent = lan
-				? 'Scan the code, or open this on your phone (same Wi-Fi):'
-				: 'Scan the code with your phone camera.';
-			joinUrl.textContent = lan ? url.replace(/^http:\/\//, '') : '';
-			renderJoin();
-		},
 		toggle() {
 			visible = !visible;
 			tagLayer.hidden = !visible;
-			renderJoin();
 			return visible;
 		},
 
@@ -80,10 +50,8 @@ export function createOverlay({ canvas, camera, library, cfg }) {
 		update(slots) {
 			if (!visible) return;
 			const rect = canvas.getBoundingClientRect();
-			let used = 0;
 			slots.forEach((sl, i) => {
 				const t = tag(i);
-				if (sl.s > TAG_MIN_STRENGTH && sl.owner !== null) used++;
 				// a product shows its own name above it (words.js), as for a
 				// touch: no HTML tag on top of that, only for a subcategory without product
 				const show = sl.s > TAG_MIN_STRENGTH && sl.owner !== null && sl.product < 0;
@@ -108,7 +76,6 @@ export function createOverlay({ canvas, camera, library, cfg }) {
 				t.el.classList.toggle('below', below);
 				t.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
 			});
-			joinCount.textContent = `${used} of ${slots.length} phones on the wall`;
 		},
 	};
 }

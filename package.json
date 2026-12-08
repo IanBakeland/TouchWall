@@ -10,7 +10,8 @@
     "build": "vite build",
     "start": "vite build && vite preview",
     "preview": "vite preview",
-    "test": "node --test \"test/*.test.js\""
+    "test": "node --test \"test/*.test.js\"",
+    "qr-pdf": "node scripts/qr-pdf.js"
   },
   "dependencies": {
     "lil-gui": "0.21.0",

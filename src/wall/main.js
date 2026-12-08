@@ -19,7 +19,7 @@
 //   particle_field/glsl_words                   -> compositor.js + shaders/words.wgsl
 //   particle_field/cam_wall                     -> camera.js
 //   render_* -> grade -> reveal -> halo -> bloom -> compositor.js
-//   (join panel + QR code, phone zone tags)     -> overlay.js (not in TouchDesigner)
+//   (phone zone tags)                           -> overlay.js (not in TouchDesigner)
 //   speed_time (Flow Speed)                     -> `time` (below)
 
 import * as THREE from 'three/webgpu';
@@ -42,7 +42,7 @@ import { createInvite, drawInvite } from './invite.js';
 import { createWallCamera } from './camera.js';
 import { createGui } from './gui.js';
 import { connectPhones } from './phoneLink.js';
-import { ONLINE, PHONE_PAGE, wallRoom } from '../shared/phoneApi.js';
+import { wallRoom } from '../shared/phoneApi.js';
 import { createOverlay } from './overlay.js';
 import { createLidar } from '../lidar/lidar.js';
 import { createOps } from '../ops/ops.js';
@@ -211,15 +211,8 @@ async function init() {
 	const invite = createInvite(document.querySelector('#invite'), canvas, touchConfig);
 
 	const overlay = createOverlay({ canvas, camera: wallCam.camera, library, cfg: zoneConfig });
-	const room = wallRoom();
-	connectPhones({
-		room,
-		onZones: zones.setAssignments,
-		// local server: the first address is usually Wi-Fi (more with Ethernet or a VPN)
-		onInfo: ({ phoneUrls }) => phoneUrls[0] && overlay.setJoin(phoneUrls[0], true),
-		onStatus: overlay.setOnline,
-	});
-	if (ONLINE) overlay.setJoin(new URL(`${PHONE_PAGE}?room=${room}`, location.href).href, false);
+	// the QR code is printed, not on the wall (npm run qr-pdf); its room code is this one
+	connectPhones({ room: wallRoom(), onZones: zones.setAssignments });
 
 	// 'fill': the canvas covers the window and the wall height follows its aspect ratio.
 	// 'wall': letterbox the canvas to wallSizeX x wallSizeY (TouchDesigner: 1280 x 533).
