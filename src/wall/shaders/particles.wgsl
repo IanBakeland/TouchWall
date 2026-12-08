@@ -1,6 +1,6 @@
 // Particle field + physics for the material wall, one step per frame.
 //
-// 1:1 WGSL port of two GLSL POPs in the TouchDesigner project Particle_Web_v28.toe:
+// 1:1 WGSL port of two GLSL POPs in the TouchDesigner project Particle_Web_Final.toe:
 //   /project1/particle_field/geo_particles/glsl_field  -> target of every particle
 //   /project1/particle_field/geo_particles/glsl_sim    -> springStep() in sim.wgsl
 // TouchDesigner runs them as two passes with a Feedback POP in between; here they are

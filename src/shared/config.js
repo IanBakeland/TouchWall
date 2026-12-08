@@ -1,5 +1,5 @@
 // Every tunable value of the wall, in one place.
-// Defaults are copied from the designer's TouchDesigner project (Particle_Web_v28):
+// Defaults are copied from the designer's TouchDesigner project (Particle_Web_Final):
 // the custom parameters on /project1/particle_field (pages "Field", "Reveal", "Connect",
 // "Innovation", "Physics"), /project1/touch_input (page "Touch") and /project1/filter_zones
 // (page "Zones").
@@ -39,7 +39,7 @@ export const field = {
 	freeFraction: 0.4,     // Freefraction   free particles around hand
 
 	filaments: 40,         // Filaments      filaments per hand
-	streamAmount: 0,       // Streamamount   share of particles in filaments (v28: off, the
+	streamAmount: 0,       // Streamamount   share of particles in filaments (TD: off, the
 	                       //                material reveal builds the material instead)
 	streamSpeed: 0.35,     // Streamspeed    filament flow speed
 	filamentGlow: 0.4,     // Filamentglow   filament glow
@@ -68,23 +68,25 @@ export const physics = {
 // its own particles (geo_reveal), with the cut-out photo as the mould.
 export const reveal = {
 	on: true,              // Revealon       material reveal on/off
-	points: 240000,        // Revealpoints   particles, shared by all hands (change = reload)
+	points: 480000,        // Revealpoints   particles, shared by all hands (change = reload)
 	size: 1.7,             // Revealsize     shape size (m)
 	lift: 0.3,             // Reveallift     lift above the hand (part of the size)
 	relief: 0.06,          // Revealrelief   relief depth (m)
-	tremble: 0.006,        // Revealtremble  trembling (m)
-	pointSize: 2.2,        // Revealpointsize
+	tremble: 0.002,        // Revealtremble  trembling (m)
+	pointSize: 1.9,        // Revealpointsize
 	formTime: 2,           // Revealformtime formation time (s); TD 5, faster on request (DESIGN.md §12)
 	travel: 1,             // Revealtravel   travel time of one particle (s); TD 1.8
 	reach: 2.2,            // Revealreach    reach into the web (m)
 	release: 4.5,          // Revealrelease  release time (s)
 	tapHold: 7,            // (not in TD)    one touch is enough: the material stays this long
 	                       // after the hand left (s), then flows back; 0 = only while touched
-	organic: 0.6,          // Revealorganic  organic movement
-	density: 0.35,         // Revealdensity  density variation
+	organic: 0.1,          // Revealorganic  organic movement
+	density: 0.05,         // Revealdensity  density variation
 	hidden: 0.06,          // Revealhidden   share of particles that now and then spell the name
 	hiddenRhythm: 16,      // Revealhiddenrhythm  seconds between hidden names
 	backing: 0.6,          // Revealbacking  darkening of the web behind the material
+	volume: 0.9,           // Revealvolume   volume shading from the depth maps (0..1.5)
+	volumeDepth: 0.25,     // Revealvolumedepth  volume depth (m)
 };
 
 // Two-person Connection (page "Connect"): two hands that each hold a material and are
@@ -96,17 +98,18 @@ export const connect = {
 	distance: 7,           // Connectdistance  connect distance (m)
 };
 
-// Innovation Network (page "Innovation"): innovation names float in the web as words of
-// particles; the names related to the materials on the wall come up around them.
+// Innovation Network (page "Innovation"): innovation names glide through the web as clean
+// text (glsl_words): a few drift across the wall, the related ones enter when a material is
+// held, and a material's own name fades in just above it.
 export const concepts = {
 	on: true,              // Concepton
-	textHeight: 0.18,      // Concepttextheight  text height (m)
-	related: 1,            // related innovations per material (TD: 2)
-	stagger: 3,            // Conceptstagger words one by one (s) (TD 1.2)
-	fadeIn: 2.5,           // Conceptin   letters gather in (s)
-	fadeOut: 5,            // Conceptout  letters drift apart (s) (TD 6)
-	ambientGap: 22,        // Conceptambientgap   an ambient word every ... (s) (TD 9)
-	ambientLife: 14,       // Conceptambientlife  an ambient word stays ... (s) (TD 12)
+	textHeight: 0.24,      // Concepttextheight  text height (m)
+	speed: 0.15,           // Conceptspeed       speed of a drifting word (m/s)
+	opacity: 0.55,         // Conceptopacity     opacity of the drifting words
+	ownOpacity: 0.85,      // Conceptownopacity  opacity of a material's own name
+	tint: 0.45,            // Concepttint        how much of the web's colour the words take
+	ambientGap: 9,         // Conceptambientgap  a new drifting word every ... (s)
+	halo: 0.3,             // Namehalo           the image darkens softly behind the words
 };
 
 export const touch = {

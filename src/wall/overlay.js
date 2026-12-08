@@ -1,51 +1,25 @@
-// HTML layer on top of the wall: how to join with a phone, a name tag per phone zone and
-// the floating innovation words (words.js). The join text and tags are not in TouchDesigner
-// (there the phone URL is only in LEESMIJ.txt); added so visitors see that the wall can be
-// steered from a phone, and which zone is theirs. TouchDesigner draws the words in particles.
+// HTML layer on top of the wall: how to join with a phone and a name tag per phone zone.
+// Neither is in TouchDesigner (there the phone URL is only in LEESMIJ.txt); added so visitors
+// see that the wall can be steered from a phone, and which zone is theirs. The innovation
+// words are drawn on the GPU, as in TouchDesigner (words.wgsl).
 //
 // Plain DOM instead of drawing text on the GPU: text stays sharp at every size, is
 // readable for screen readers, and costs nothing while it does not change.
 
 import * as THREE from 'three/webgpu';
 import { renderSVG } from 'uqr';
-import { rndC, wordCurve } from './words.js';
 
 const TAG_MIN_STRENGTH = 0.02; // below this a fading zone hides its tag
 
-const smooth = (t) => t * t * (3 - 2 * t);
-const clamp01 = (v) => Math.min(Math.max(v, 0), 1);
-const TAU = Math.PI * 2;
-
-// Letter centres of a text as fractions 0..1 of its width, and the width in em, measured once
-// per name in the words' font (canvas, so the page never has to lay out to measure).
-const measure = new OffscreenCanvas(1, 1).getContext('2d');
-measure.font = "bold 100px 'Helvetica Neue', Helvetica, Arial, sans-serif";
-function setLetters(el, name) {
-	const chars = [...name.toUpperCase()];
-	const widths = chars.map((c) => measure.measureText(c).width / 100 - 0.01); // letter-spacing -0.01em
-	const total = widths.reduce((a, b) => a + b, 0) || 1;
-	let x = 0;
-	el.centres = widths.map((wd) => (x += wd) / total - wd / 2 / total);
-	el.width = total;
-	el.name = name;
-	el.replaceChildren(...chars.map((c) => {
-		const span = document.createElement('span');
-		span.textContent = c === ' ' ? '\u00a0' : c;
-		return span;
-	}));
-	el.letters = [...el.children];
-}
-
 // cfg = shared zone config, read live: tags sit on the zone's edge (cfg.radius, m),
-// not on top of the formation. concepts = innovation names, conceptCfg = config.concepts.
-export function createOverlay({ canvas, camera, library, concepts, cfg, conceptCfg }) {
+// not on top of the formation.
+export function createOverlay({ canvas, camera, library, cfg }) {
 	const join = document.querySelector('#join');
 	const joinUrl = document.querySelector('#join-url');
 	const joinText = document.querySelector('#join-text');
 	const joinQr = document.querySelector('#join-qr');
 	const joinCount = document.querySelector('#join-count');
 	const tagLayer = document.querySelector('#tags');
-	const wordLayer = document.querySelector('#words');
 	const point = new THREE.Vector3();
 
 	// one tag per zone slot, created once and reused
@@ -60,19 +34,6 @@ export function createOverlay({ canvas, camera, library, concepts, cfg, conceptC
 			tags[i] = { el, key: '', parts: el.firstChild.children };
 		}
 		return tags[i];
-	}
-
-	// one element per word slot (words.js MAX_WORDS), created once and reused
-	const wordEls = [];
-	function wordEl(i) {
-		if (!wordEls[i]) {
-			const el = document.createElement('div');
-			el.className = 'word';
-			el.style.visibility = 'hidden';
-			wordLayer.append(el);
-			wordEls[i] = el;
-		}
-		return wordEls[i];
 	}
 
 	// wall meters (z = 0) -> page pixels, through the wall camera
@@ -123,7 +84,7 @@ export function createOverlay({ canvas, camera, library, concepts, cfg, conceptC
 			slots.forEach((sl, i) => {
 				const t = tag(i);
 				if (sl.s > TAG_MIN_STRENGTH && sl.owner !== null) used++;
-				// a product writes its own name in particles above it (words.js), as for a
+				// a product shows its own name above it (words.js), as for a
 				// touch: no HTML tag on top of that, only for a subcategory without product
 				const show = sl.s > TAG_MIN_STRENGTH && sl.owner !== null && sl.product < 0;
 				t.el.style.opacity = show ? String(Math.min(1, sl.s * 1.4)) : '0';
@@ -148,69 +109,6 @@ export function createOverlay({ canvas, camera, library, concepts, cfg, conceptC
 				t.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
 			});
 			joinCount.textContent = `${used} of ${slots.length} phones on the wall`;
-		},
-
-		// Every frame: the floating words (network.update()), as TD's word particles moved:
-		// every letter sits on the word's slowly gliding curve (wordCurve() in words.js),
-		// gathers in at its own moment, roughly left to right, out of a soft blur, and when
-		// the word leaves, breaks loose at its own pace and drifts off with the currents.
-		updateWords(list) {
-			const rect = canvas.getBoundingClientRect();
-			const m = toScreen(1, 0, rect)[0] - toScreen(0, 0, rect)[0]; // pixels per metre on the wall
-			list.forEach((w, slot) => {
-				const el = wordEl(slot);
-				const show = w.str > 0;
-				if (el.shown !== show) {
-					el.shown = show;
-					el.style.visibility = show ? 'visible' : 'hidden';
-				}
-				if (!show) return;
-				const name = concepts[w.concept]?.name ?? '';
-				if (el.name !== name) setLetters(el, name);
-
-				const h = conceptCfg.textHeight * w.scale; // letter height on the wall (m)
-				el.style.fontSize = `${(h * m).toFixed(1)}px`;
-				const curve = wordCurve(slot, w, el.width * h);
-				const n = el.letters.length;
-				const wk = slot * 7 + w.concept * 13;
-				const flowA = rndC(wk, 80) * TAU; // the current this word drifts off with
-				el.letters.forEach((span, i) => {
-					const r = (salt) => rndC(wk * 61 + i, salt);
-					let [px, py] = curve.point(curve.start + curve.span * el.centres[i]);
-					const [tx, ty] = curve.tangent(curve.start + curve.span * el.centres[i]);
-					// alive: a letter breathes a little
-					px += 0.006 * Math.sin(w.age * 0.9 + r(1) * TAU);
-					py += 0.008 * Math.sin(w.age * 0.7 + r(2) * TAU);
-
-					// gathering in: from scattered (the own name from further off) into place
-					const d = 0.4 * (n > 1 ? i / (n - 1) : 0) + 0.1 * r(3);
-					const e = smooth(clamp01((w.write - d) / 0.5));
-					const fa = r(4) * TAU;
-					const from = (w.own ? 0.5 + 0.6 * r(5) : 0.12 + 0.25 * r(5)) * (1 - e);
-					px += Math.cos(fa) * from;
-					py += Math.sin(fa) * from * 0.6 - 0.05 * (1 - e);
-
-					// breaking up: its own direction, lightly bent by the current, slowly
-					const dl = 0.5 * r(6);
-					const q = smooth(clamp01((w.leave - dl) / 0.45));
-					const ra = r(7) * TAU;
-					let ddx = Math.cos(ra) + 0.6 * Math.cos(flowA);
-					let ddy = Math.sin(ra) + 0.6 * Math.sin(flowA) + 0.3;
-					const dn = Math.hypot(ddx, ddy) || 1;
-					const far = q * (0.12 + 0.3 * r(8));
-					px += (ddx / dn) * far;
-					py += (ddy / dn) * far;
-
-					const [sx, sy] = toScreen(px, py, rect);
-					const turn = -Math.atan2(ty, tx) + (r(9) - 0.5) * 0.8 * q;
-					const blur = ((1 - e) * 0.3 + q * 0.35) * h * m;
-					const alpha = e * (1 - smooth(clamp01((q - 0.35) / 0.55))) * (w.ambient ? 0.7 : 1);
-					span.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) rotate(${turn.toFixed(3)}rad) translate(-50%, -50%)`;
-					span.style.opacity = alpha.toFixed(3);
-					const f = blur > 0.3 ? `blur(${blur.toFixed(1)}px)` : '';
-					if (span.style.filter !== f) span.style.filter = f;
-				});
-			});
 		},
 	};
 }

@@ -2,7 +2,7 @@
 // helpers they all use. Included through wgslFn(code, [noise, sim]); it has no main function.
 //
 // Port of /project1/particle_field/geo_*/glsl_sim (one identical GLSL POP in each of the
-// four geometry COMPs of Particle_Web_v28). Each system passes its own amounts (sim, phys),
+// four geometry COMPs of Particle_Web_Final). Each system passes its own amounts (sim, phys),
 // exactly as the uSim / uPhys expressions on its POP do.
 //
 // Each particle is pulled to its target by a slow, soft, damped spring, so it eases in and

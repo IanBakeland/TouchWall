@@ -1,5 +1,5 @@
 // Connections between people on the wall (Two-person Connection).
-// Port of /project1/particle_field/script_connect (Particle_Web_v28).
+// Port of /project1/particle_field/script_connect (Particle_Web_Final).
 //
 // Every hand forms its own material. Whenever two hands that each hold a material are
 // closer than Connect Distance, a flowing bridge of web particles grows between them

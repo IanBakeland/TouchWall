@@ -1,6 +1,6 @@
 // Sprite for the web particles: a soft, luminous point.
 //
-// Port of /project1/particle_field/geo_particles/glsl_sphere (Particle_Web_v28), computed
+// Port of /project1/particle_field/geo_particles/glsl_sphere (Particle_Web_Final), computed
 // per pixel instead of read from a 64 x 64 texture (same formula). A bright core with a
 // smooth falloff and a faint glow halo, so particles read as light rather than hard dots;
 // a gentle light from the top-left keeps a hint of volume. No hard edge: neighbouring

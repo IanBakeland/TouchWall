@@ -112,34 +112,6 @@ body {
 	color: var(--muted);
 }
 
-/* ---------- innovation words ---------- */
-
-/* one .word per word slot, one span per letter: overlay.js sizes the word (font-size) and
-   places, turns, blurs and fades every letter on the word's curve */
-#words {
-	position: fixed;
-	inset: 0;
-	pointer-events: none;
-	overflow: hidden;
-}
-
-.word {
-	font-weight: 700;
-	line-height: 1;
-	text-transform: uppercase;
-	color: #fbf8f2;
-	text-shadow: 0 0 0.35em rgb(0 0 0 / 0.8);
-}
-
-.word span {
-	position: absolute;
-	left: 0;
-	top: 0;
-	white-space: pre;
-	opacity: 0;
-	will-change: transform, opacity;
-}
-
 /* ---------- zone tags ---------- */
 
 #tags {

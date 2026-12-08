@@ -1,22 +1,25 @@
 // Composite of the web and the material particles (the last step before the output; bloom
 // is added after this in compositor.js).
 //
-// Port of /project1/particle_field/glsl_reveal (Particle_Web_v28): the material particles
-// over the wall. The wall behind each material's silhouette darkens a little (soft and
-// grainy, so it reads as a calmer patch of web, not a hole), then the material particles go
-// on top. Left out: the "Sharp Image Overlay" comparison mode (off in TouchDesigner), and
-// glsl_halo: the innovation words are HTML text here (overlay.js), not particles.
+// Port of /project1/particle_field/glsl_reveal + glsl_halo (Particle_Web_Final): the material
+// particles over the wall. The wall behind each material's silhouette darkens a little (soft
+// and grainy, so it reads as a calmer patch of web, not a hole), then the material particles
+// go on top, over the innovation words (over_particles2: reveal over glsl_words). Then the
+// name halo: the image darkens softly behind the words and the words are laid on top again,
+// so a name stays readable even where it sits on a light material.
+// Left out: the "Sharp Image Overlay" comparison mode (off in TouchDesigner).
 //
 // wall      = the graded web (grade.wgsl)
 // cut       = the cut-out photos (premultiplied, v up, layer = photo id)
 // reveal    = the rendered material particles (premultiplied, transparent background)
+// words     = the innovation words (words.wgsl, premultiplied); wordsBlur = blur_halo of them
 // hands     = per-frame hand data (network.js): row 0 = (x, y, strength, photo id or -1),
 //             row 1 = (age (s), rel (s))
 // uv        = screen position 0..1 (v down)
 // view      = (camera x, camera y, wall width, wall height) in meters
 // rev       = (shape size (m), lift above hand (0..1 of size), unused, time)
 // timing    = (formation time (s), travel time (s), release time (s), unused)
-// look      = (backing darkness, reveal on 0/1, unused, unused)
+// look      = (backing darkness, reveal on 0/1, name halo, unused)
 fn composite(
 	wall: texture_2d<f32>,
 	wallSampler: sampler,
@@ -24,6 +27,10 @@ fn composite(
 	cutSampler: sampler,
 	reveal: texture_2d<f32>,
 	revealSampler: sampler,
+	words: texture_2d<f32>,
+	wordsSampler: sampler,
+	wordsBlur: texture_2d<f32>,
+	wordsBlurSampler: sampler,
 	hands: texture_2d<f32>,
 	uv: vec2f,
 	view: vec4f,
@@ -34,6 +41,8 @@ fn composite(
 	var col = textureSample(wall, wallSampler, uv).rgb;
 	// every sample before any branch: WGSL only allows textureSample in uniform control flow
 	let rv = textureSample(reveal, revealSampler, uv);
+	let wd = textureSample(words, wordsSampler, uv);
+	let wb = textureSample(wordsBlur, wordsBlurSampler, uv).a;
 
 	if (look.y > 0.5) {
 		let halfW = view.zw * 0.5;
@@ -71,9 +80,14 @@ fn composite(
 			let grain = 0.75 + 0.25 * hash12(floor(px / 3.0) + floor(t * 4.0));
 			col *= 1.0 - smoothstep(0.15, 0.75, wide.a) * look.x * appear * grain;
 		}
-		// the material particles on top (premultiplied)
-		col = col * (1.0 - rv.a) + rv.rgb;
 	}
+	// the material particles over the words (Over TOP, premultiplied), on top of the wall
+	let top = rv + wd * (1.0 - rv.a);
+	col = col * (1.0 - top.a) + top.rgb;
+	// glsl_halo: darken behind dense word coverage, lay the words on top again
+	let m = smoothstep(0.08, 0.24, wb);
+	col *= 1.0 - look.z * m;
+	col = mix(col, wd.rgb + col * (1.0 - wd.a), m);
 	return vec4f(col, 1.0);
 }
 

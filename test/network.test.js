@@ -1,26 +1,29 @@
-// Checks for the per-frame hand logic of the v28 particle system (src/wall/materials.js,
-// links.js, words.js): which material a hand shows, the bridges between people and the
-// floating innovation words. Plain logic, runs in Node (npm test).
+// Checks for the per-frame hand logic of Particle_Web_Final (src/wall/materials.js,
+// links.js, words.js, network.js): which material a hand shows, the bridges between people
+// and the floating innovation words. Plain logic, runs in Node (npm test).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { parseConcepts, parseLibrary } from '../src/shared/library.js';
+import { parseCsv } from '../src/shared/csv.js';
 import { field, connect, concepts as conceptCfg, reveal as revealCfg } from '../src/shared/config.js';
-import { assignColumns, createMaterials, formsAt, hashU, nearestPid } from '../src/wall/materials.js';
+import { createMaterials, formsAt, hashU, matchPid, MAX_SLOTS, nearestPid } from '../src/wall/materials.js';
 import { createLinks, MAX_LINKS } from '../src/wall/links.js';
-import { createWords, EM_PER_CHAR, MAX_WORDS, wordCurve } from '../src/wall/words.js';
+import { createWords, MAX_AMBIENT, MAX_WORDS } from '../src/wall/words.js';
 import { createNetwork } from '../src/wall/network.js';
 import { stretchContrast } from '../src/wall/photos.js';
 
 const read = (f) => readFileSync(new URL(`../public/photos/${f}`, import.meta.url), 'utf8');
 const library = parseLibrary(read('photos.csv'), read('groups.csv'));
 const concepts = parseConcepts(read('concepts.csv'));
+const [colourHeader, ...colourRows] = parseCsv(read('colors.csv'));
+const colours = colourRows.map((r) => Object.fromEntries(colourHeader.map((h, i) => [h, Number(r[i])])));
 const wall = { x: 6, y: 2.5 };
 const ctx = { field, wall, time: 100, library };
-const hand = (x, y, s = 1) => ({ x, y, s });
-const none = () => hand(0, 0, 0);
+const S = Math.min(revealCfg.size, Math.min(wall.x, wall.y) * 0.95);
+const matCfg = { releaseTime: 4, size: S };
 
 test('hashU matches the WGSL / GLSL integer hash', () => {
 	// reference value from _hashU() in script_reveal (Python, TouchDesigner)
@@ -29,9 +32,11 @@ test('hashU matches the WGSL / GLSL integer hash', () => {
 	assert.equal(hashU(0xffffffff), hashU(-1));
 });
 
-test('concepts.csv: one innovation per photo, with groups and keywords', () => {
+test('concepts.csv and colors.csv: one row per photo, short wall names', () => {
 	assert.equal(concepts.length, library.photos.length);
 	concepts.forEach((c, i) => assert.equal(c.id, i));
+	assert.equal(colours.length, library.photos.length);
+	assert.ok(concepts.every((c) => c.name.length <= 40), 'the short names from innovation_names.csv');
 	assert.ok(concepts[0].groups.has('Ceilings'));
 	assert.ok(concepts[0].keys.includes('CEILING'));
 });
@@ -46,47 +51,73 @@ test('nearestPid gives a valid photo and skips materials another hand shows', ()
 	assert.ok(nearestPid(0, 0, all, ctx) >= 0);
 });
 
-test('a hand locks its material until it has been gone for Release Time', () => {
-	const update = createMaterials(2);
+test('a hand locks its material; lifted, it fades and flows back after Release Time', () => {
+	const update = createMaterials();
 	let n = 0;
 	const choose = () => n++;
-	let out = update([hand(1, 0, 0.1), none()], 0, 4, choose);
+	const hand = (s, x = 1) => [{ key: 'a', x, y: 0, s, pid: -1 }];
+	let out = update(hand(0.1), 0, 0.1, matCfg, choose);
+	assert.equal(out.length, MAX_SLOTS);
 	assert.equal(out[0].pid, 0);
-	assert.equal(out[1].pid, -1);
-	out = update([hand(1.2, 0, 0.5), none()], 1, 4, choose);
+	out = update(hand(0.5, 1.1), 1, 0.1, matCfg, choose);
 	assert.equal(out[0].pid, 0, 'the same material while the hand stays');
-	assert.equal(out[0].age, 1);
-	assert.equal(out[0].rel, 0);
-	out = update([hand(1.2, 0, 0.2), none()], 2, 4, choose); // fading: the hand left
+	assert.deepEqual([out[0].x, out[0].age, out[0].rel], [1, 1, 0], 'anchored where it formed');
+	out = update(hand(0.2), 2, 0.1, matCfg, choose); // fading: the hand lifted
 	assert.equal(out[0].pid, 0);
-	out = update([hand(1.2, 0, 0), none()], 5, 4, choose);
+	assert.ok(out[0].rel === 0 && out[0].s < 0.5, 'it lets go');
+	out = update([], 5, 0.1, matCfg, choose);
 	assert.equal(out[0].rel, 3, 'seconds since the hand left');
-	out = update([hand(1.2, 0, 0), none()], 6.5, 4, choose);
+	out = update([], 6.5, 4, matCfg, choose);
 	assert.equal(out[0].pid, -1, 'flowed back: the slot is free again');
 });
 
-test('a phone product is a hand with that exact photo; columns stay reserved until it flowed back', () => {
-	const update = createMaterials(2);
-	const cols = [null, null];
-	const choose = (x, y, inUse, slot) => (slot.pid >= 0 ? slot.pid : 99);
-	const touch = { key: 't0', x: 1, y: 0, s: 1, pid: -1 };
-	const phone = (product) => ({ key: `p2:${product}`, x: -2, y: 0.3, s: 1, pid: product });
-	let out = update(assignColumns(cols, [touch, phone(57)], []), 0, 4, choose);
-	assert.deepEqual(out.map((h) => h.pid), [99, 57], 'the touch its nearest material, the phone its product');
-	// a third source while both columns are busy gets nothing
-	out = update(assignColumns(cols, [touch, phone(57), { key: 't1', x: 0, y: 0, s: 1, pid: -1 }], out), 1, 4, choose);
-	assert.deepEqual(out.map((h) => h.pid), [99, 57]);
-	// the phone switches product: 57 flows back first, so 80 has no column yet
-	out = update(assignColumns(cols, [touch, phone(80)], out), 2, 4, choose);
-	assert.deepEqual(out.map((h) => h.pid), [99, 57]);
-	assert.equal(out[1].s, 0, 'the old product is let go');
-	out = update(assignColumns(cols, [touch, phone(80)], out), 6.5, 4, choose); // released
-	out = update(assignColumns(cols, [touch, phone(80)], out), 6.6, 4, choose);
-	assert.deepEqual(out.map((h) => h.pid), [99, 80], 'then the new product forms in the freed column');
-	assert.deepEqual([out[1].x, out[1].y], [-2, 0.3], 'at the zone');
+test('a hand that moves on leaves its material behind and forms a new one at the new spot', () => {
+	const update = createMaterials();
+	let n = 10;
+	const choose = () => n++;
+	const at = (x) => [{ key: 'a', x, y: 0, s: 1, pid: -1 }];
+	update([{ key: 'a', x: -2, y: 0, s: 0.5, pid: -1 }], 0, 0.1, matCfg, choose);
+	let out = update(at(-2), 0.1, 0.1, matCfg, choose);
+	out = update(at(-2 + S * 0.4), 0.2, 0.1, matCfg, choose);
+	assert.deepEqual(out.filter((o) => o.pid >= 0).map((o) => o.pid), [10], 'a small move: the same one');
+	out = update(at(1), 0.3, 0.1, matCfg, choose);
+	const live = out.filter((o) => o.pid >= 0);
+	assert.deepEqual(live.map((o) => o.pid), [10, 11]);
+	assert.equal(live[0].x, -2, 'the old one stays where it was');
+	assert.equal(live[1].x, 1);
+	out = update(at(1), 0.6, 0.1, matCfg, choose);
+	assert.ok(out.find((o) => o.pid === 10).s < 1, 'and lets go');
 });
 
-const held = (x, pid) => ({ x, y: 0, s: 1, pid, age: 5, rel: 0 });
+test('a phone product is a hand with that exact photo, the touch gets the chosen one', () => {
+	const update = createMaterials();
+	const choose = (x, y, inUse, h) => (h.pid >= 0 ? h.pid : 99);
+	const touch = { key: 't0', x: 1, y: 0, s: 1, pid: -1 };
+	const phone = (product) => ({ key: `p2:${product}`, x: -2, y: 0.3, s: 1, pid: product });
+	let out = update([touch, phone(57)], 0, 0.1, matCfg, choose);
+	assert.deepEqual(out.filter((o) => o.pid >= 0).map((o) => o.pid).sort(), [57, 99]);
+	// the phone picks another product: a new hand key, the old product is let go
+	out = update([touch, phone(80)], 0.1, 0.1, matCfg, choose);
+	const p80 = out.find((o) => o.pid === 80);
+	assert.deepEqual([p80.x, p80.y], [-2, 0.3], 'at the zone');
+	assert.ok(out.find((o) => o.pid === 57).s < 1, 'the old product fades');
+});
+
+test('matchPid picks a product whose own colour matches the web under the hand', () => {
+	// thumbnails: every photo shows a warm orange product
+	const size = 4;
+	const n = library.photos.length;
+	const photos = new Uint8Array(n * size * size * 4);
+	for (let j = 0; j < photos.length; j += 4) photos.set([240, 120, 30, 255], j);
+	const look = { photos, cuts: photos, size };
+	const fake = [{ id: 3, r: 0.1, g: 0.2, b: 0.9, sat: 0.8, lum: 0.25 }, { id: 4, r: 0.9, g: 0.45, b: 0.1, sat: 0.8, lum: 0.53 },
+		{ id: 5, r: 0.5, g: 0.5, b: 0.5, sat: 0, lum: 0.5 }];
+	const pick = matchPid(0, 0, new Set(), { ...ctx, look, colours: fake, random: () => 0 });
+	assert.equal(pick, 4, 'the orange product');
+	assert.notEqual(matchPid(0, 0, new Set([4]), { ...ctx, look, colours: fake, random: () => 0 }), 4, 'unless it is taken');
+	assert.equal(matchPid(0, 0, new Set(), { ...ctx, colours }), nearestPid(0, 0, new Set(), ctx), 'no thumbnails: nearest form');
+});
+
 
 test('two holding hands closer than Connect Distance grow a link, which fades when one leaves', () => {
 	const update = createLinks();
@@ -107,59 +138,83 @@ test('far-apart hands and Connect off make no link', () => {
 	assert.ok(update(1, [held(0, 1), held(1, 2)], { ...connect, on: false }).every((L) => L.str === 0));
 });
 
-// a repeatable random generator for the word placement
+// a repeatable random generator for the words
 const seeded = (s = 1) => () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
-const cfg = { concepts: conceptCfg, reveal: revealCfg };
-
-test('a held material brings up its own name and its related innovations (Related Words)', () => {
-	const words = createWords({ concepts, photos: library.photos, random: seeded() });
+const cfg = { field, concepts: conceptCfg, reveal: revealCfg };
+const runWords = (words, from, to, hands, fps = 30) => {
 	let out;
-	for (let i = 0; i < 300; i++) out = words.update(1 / 30, i / 30, [held(0, 5)], wall, cfg);
-	const on = out.filter((w) => w.str > 0);
-	assert.equal(out.length, MAX_WORDS);
-	const own = on.find((w) => w.concept === 5);
-	assert.ok(own, 'the own name');
-	assert.equal(own.l2, -2);
-	const related = on.filter((w) => w.concept !== 5);
-	assert.equal(related.length, conceptCfg.related);
-	assert.equal(conceptCfg.related, 1, 'calm: one related word per material');
-	// related = same group or shared title words, never the material itself
-	const group = library.photos[5].group;
-	assert.ok(related.every((w) => concepts[w.concept].groups.has(group) || concepts[w.concept].keys.length));
-});
-
-test('touching a visible word forms that innovation; if it is shown, a close relative', () => {
-	const words = createWords({ concepts, photos: library.photos, random: seeded(3) });
-	let out;
-	// 25 s: the words have glided a good way along their curves
-	for (let i = 0; i < 30 * 25; i++) out = words.update(1 / 30, i / 30, [held(0, 5)], wall, cfg);
-	const w = out.find((v) => v.str > 0.5 && v.l2 !== -2);
-	// where the text is on its gliding curve right now: its last letter
-	const curve = wordCurve(out.indexOf(w), w, conceptCfg.textHeight * EM_PER_CHAR * concepts[w.concept].name.length);
-	const [tx, ty] = curve.point(curve.start + curve.span * 0.95);
-	assert.ok(Math.hypot(tx - w.x, ty - w.y) > 0.3, 'the text has moved away from its anchor');
-	const cid = words.hitConcept(tx, ty + 0.05, conceptCfg.textHeight);
-	assert.equal(cid, w.concept);
-	assert.equal(words.bestMaterial(cid, new Set()), cid);
-	const alt = words.bestMaterial(cid, new Set([cid]));
-	assert.notEqual(alt, cid);
-	assert.equal(words.hitConcept(10, 10, conceptCfg.textHeight), -1, 'nothing there');
-});
-
-test('with nobody at the wall an ambient word comes and goes', () => {
-	const words = createWords({ concepts, photos: library.photos, random: seeded(7) });
-	let seen = false;
-	let out;
-	for (let i = 0; i < 30 * 60; i++) {
-		out = words.update(1 / 30, i / 30, [], wall, cfg);
-		if (out.some((w) => w.str > 0.5 && w.l1 === -1)) seen = true;
+	for (let i = Math.round(from * fps); i < Math.round(to * fps); i++) {
+		out = words.update({ dt: 1 / fps, now: i / fps, time: 100 + i / fps, hands, wall, cfg });
 	}
-	assert.ok(seen);
-	assert.ok(out.filter((w) => w.str > 0).length <= 1, 'one at a time');
+	return out;
+};
+const held = (x, pid) => ({ x, y: 0, s: 1, pid, age: 5, rel: 0 });
+
+test('a held material fades in its own name just above it, then related words enter', () => {
+	const words = createWords({ concepts, photos: library.photos, groups: library.groups, random: seeded() });
+	let out = runWords(words, 0, 1, [held(0, 5)]);
+	assert.equal(out.length, MAX_WORDS);
+	assert.ok(!out.some((w) => w.own && w.alpha > 0), 'not before the material starts to form');
+	out = runWords(words, 1, 4, [held(0, 5)]);
+	const own = out.find((w) => w.own);
+	assert.equal(own.concept, 5);
+	assert.equal(own.alpha, 1);
+	assert.ok(own.y > 0 && own.y < wall.y / 2, 'above the material, on the wall');
+	assert.ok(Math.abs(own.len - (conceptCfg.textHeight * 0.28 * concepts[5].name.length + conceptCfg.textHeight * 0.2)) < 1e-9);
+	out = runWords(words, 4, 12, [held(0, 5)]);
+	const related = out.filter((w) => !w.own && w.alpha > 0);
+	assert.ok(related.length >= 1, 'a related word entered from an edge');
+	const group = library.photos[5].group;
+	assert.ok(related.every((w) => w.concept !== 5 && (concepts[w.concept].groups.has(group) || concepts[w.concept].keys.length)));
+	// the hand leaves: the own name fades out in place
+	out = runWords(words, 12, 15, []);
+	assert.ok(!out.some((w) => w.own && w.alpha > 0));
+});
+
+test('touching a drifting word forms that innovation; if it is shown, a close relative', () => {
+	const words = createWords({ concepts, photos: library.photos, groups: library.groups, random: seeded(3) });
+	const out = runWords(words, 0, 14, [held(0, 5)]);
+	const w = out.find((v) => !v.own && v.alpha >= 0.3);
+	assert.ok(w, 'a visible drifting word');
+	// a point on its text, along its angle
+	const tx = w.x + Math.cos(w.ang) * w.len * 0.3;
+	const ty = w.y + Math.sin(w.ang) * w.len * 0.3 + w.bend * (w.len * 0.3) ** 2;
+	assert.equal(words.hitConcept(tx, ty), w.concept);
+	runWords(words, 14, 16, [held(0, 5)]);
+	assert.notEqual(words.hitConcept(tx, ty), w.concept, 'touched: it fades away');
+	assert.equal(words.bestMaterial(w.concept, new Set()), w.concept);
+	assert.notEqual(words.bestMaterial(w.concept, new Set([w.concept])), w.concept);
+	const own = out.find((v) => v.own);
+	assert.equal(words.hitConcept(own.x, own.y), -1, 'a material\'s own name is not a button');
+	assert.equal(words.hitConcept(10, 10), -1, 'nothing there');
+});
+
+test('with nobody at the wall a few names glide through the web, timed to its clouds', () => {
+	const words = createWords({ concepts, photos: library.photos, groups: library.groups, random: seeded(7) });
+	let most = 0;
+	let seen = false;
+	for (let t = 0; t < 120; t += 1) {
+		const out = runWords(words, t, t + 1, []);
+		const on = out.filter((w) => w.alpha > 0.01);
+		most = Math.max(most, on.length);
+		if (on.some((w) => w.alpha > 0.5 && Math.abs(w.x) < wall.x / 2)) seen = true;
+		assert.ok(on.every((w) => !w.own));
+	}
+	assert.ok(seen, 'a word drifted onto the wall');
+	assert.ok(most >= 1 && most <= MAX_AMBIENT, `at most ${MAX_AMBIENT} at once, got ${most}`);
+	const off = createWords({ concepts, photos: library.photos, groups: library.groups, random: seeded(7) });
+	const silent = (() => {
+		let out;
+		for (let i = 0; i < 30 * 60; i++) {
+			out = off.update({ dt: 1 / 30, now: i / 30, time: 0, hands: [], wall, cfg: { ...cfg, field: { ...field, flowSpeed: 0 } } });
+		}
+		return out;
+	})();
+	assert.ok(silent.every((w) => w.alpha === 0), 'a frozen web has no clouds to follow');
 });
 
 test('one tap is enough: the material stays tapHold seconds after the hand left', () => {
-	const network = createNetwork({ library: { ...library, concepts } });
+	const network = createNetwork({ library: { ...library, concepts }, colours });
 	const netCfg = { field, reveal: { ...revealCfg, tapHold: 7 }, connect, concepts: conceptCfg };
 	const slot = (s) => ({ x: 1, y: 0.2, s, vx: 0, vy: 0 });
 	const empty = Array.from({ length: 8 }, () => slot(0));
@@ -174,8 +229,18 @@ test('one tap is enough: the material stays tapHold seconds after the hand left'
 	assert.equal(h.s, 1, 'the material stays');
 	h = step(7.1, 0);
 	assert.ok(h.pid >= 0 && h.s === 1, 'still there just before the 7 s are up');
-	h = step(7.4, 0);
+	for (let t = 7.4; t < 8.5; t += 0.1) h = step(t, 0);
 	assert.equal(h.s, 0, 'then it lets go and flows back');
+});
+
+test('a phone product forms at its zone through the network', () => {
+	const network = createNetwork({ library: { ...library, concepts }, colours });
+	const netCfg = { field, reveal: revealCfg, connect, concepts: conceptCfg };
+	const slots = Array.from({ length: 8 }, () => ({ x: 0, y: 0, s: 0, vx: 0, vy: 0 }));
+	const phones = [{ slot: 2, x: -2, y: 0.3, s: 0.6, product: 42 }];
+	network.update({ dt: 0.1, now: 0, time: 100, slots, phones, wall, cfg: netCfg });
+	const d = network.texture.image.data;
+	assert.deepEqual([d[0], d[1], d[3]], [-2, Math.fround(0.3), 42], 'at the zone (float texture)');
 });
 
 test('stretchContrast spreads a white product over the full range, keeps the background', () => {
@@ -194,56 +259,6 @@ test('stretchContrast spreads a white product over the full range, keeps the bac
 	stretchContrast(colour, 1);
 	[...colour.slice(0, 4), ...colour.slice(800, 804)].forEach((v, k) => assert.ok(Math.abs(v - before[k]) <= 25,
 		`a photo that already uses the full range hardly changes (${before[k]} -> ${v})`));
-});
-
-test('a touch gets the material whose colour is visible there, not just the nearest form', () => {
-	// a spot where two forms overlap about equally
-	let at = null;
-	for (let x = -3; x <= 3 && !at; x += 0.05) {
-		const ws = formsAt(x, 0, ctx).sort((p, q) => q.w - p.w);
-		if (ws[1].w > 0.5 && ws[0].pid !== ws[1].pid) at = { x, near: ws[0].pid, other: ws[1].pid };
-	}
-	assert.ok(at, 'two overlapping forms somewhere on the wall');
-	// thumbnails: the nearest form's photo is white studio background only, the other orange
-	const size = 4;
-	const n = library.photos.length;
-	const photos = new Uint8Array(n * size * size * 4).fill(250);
-	const cuts = new Uint8Array(n * size * size * 4); // no product anywhere ...
-	const layer = (pid) => [pid * size * size * 4, (pid + 1) * size * size * 4];
-	for (let j = layer(at.other)[0]; j < layer(at.other)[1]; j += 4) {
-		photos.set([240, 120, 30, 255], j);
-		cuts.set([240, 120, 30, 255], j); // ... except the orange product
-	}
-	// one more orange product, somewhere else in the library
-	const elsewhere = [...Array(n).keys()].find((pid) => pid !== at.near && pid !== at.other
-		&& formsAt(at.x, 0, ctx).every((f) => f.pid !== pid));
-	for (let j = layer(elsewhere)[0]; j < layer(elsewhere)[1]; j += 4) {
-		photos.set([230, 110, 20, 255], j);
-		cuts.set([230, 110, 20, 255], j);
-	}
-	const look = { photos, cuts, size };
-	assert.equal(nearestPid(at.x, 0, new Set(), ctx), at.near, 'by distance alone: the white one');
-	assert.equal(nearestPid(at.x, 0, new Set(), { ...ctx, look }), at.other, 'what you see: the orange one');
-	assert.equal(nearestPid(at.x, 0, new Set([at.other]), { ...ctx, look }), elsewhere,
-		'that one is taken: another orange product, not a white one');
-});
-
-test('a word writes in, and when its material goes it slides away as far as it was written', () => {
-	const words = createWords({ concepts, photos: library.photos, random: seeded(5) });
-	let out;
-	for (let i = 0; i < 30 * 10; i++) out = words.update(1 / 30, i / 30, [held(0, 5)], wall, cfg);
-	const own = out.findIndex((w) => w.own);
-	assert.equal(out[own].write, 1, 'fully written');
-	assert.equal(out[own].leave, 0, 'in place');
-	const steps = [];
-	for (let i = 0; i < 30 * conceptCfg.fadeOut + 5; i++) {
-		out = words.update(1 / 30, 10 + i / 30, [], wall, cfg);
-		steps.push(out[own]);
-	}
-	assert.ok(steps.every((w) => w.write === 1), 'it stays written while it leaves');
-	assert.ok(steps.every((w, k) => k === 0 || w.leave >= steps[k - 1].leave), 'it only moves away');
-	assert.equal(out[own].str, 0, 'gone');
-	assert.equal(words.hitConcept(steps[5].x, steps[5].y, conceptCfg.textHeight), -1, 'a leaving word cannot be touched');
 });
 
 test('while a form crossfades to its next photo, both photos count by their share', () => {

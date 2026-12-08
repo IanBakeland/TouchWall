@@ -1,6 +1,6 @@
 // The texture arrays of the library (layer = photo id or concept id).
-// Port of /project1/photo_lib (photos), /project1/photo_cut (cut-outs) and the name_lib /
-// concept_lib text textures of Particle_Web_v28.
+// Port of /project1/photo_lib (photos), /project1/photo_cut (cut-outs), /project1/photo_depth
+// (volume maps) and the name_lib / concept_lib text textures of Particle_Web_Final.
 //
 // Pixels are copied as-is (no colour-space conversion), exactly like TouchDesigner, which
 // samples the image values directly in the shader.
@@ -64,6 +64,14 @@ export function stretchContrast(px, amount) {
 // them, like TouchDesigner). Returns { texture, thumbs }.
 export async function loadCutoutTexture(photos, folder = PHOTO_FOLDER, size = 512) {
 	return loadImages(photos.map((p) => `${folder}cutout/${String(p.id).padStart(3, '0')}.webp`), size, true);
+}
+
+// The volume maps (photo_depth): per cut-out an RGB map, R depth, G shade lit from the top
+// left, B how flat the photo is (made by materialen_db_depth/make_depth.py in the TD folder).
+// Stored bottom row first like the cut-outs (no alpha, so premultiplying changes nothing).
+export async function loadDepthTexture(photos, folder = PHOTO_FOLDER, size = 512) {
+	const { texture } = await loadImages(photos.map((p) => `${folder}depth/${String(p.id).padStart(3, '0')}.webp`), size, true);
+	return texture;
 }
 
 // One line of white Helvetica Bold per text, centred on a 1024 x 64 layer, like the text

@@ -9,15 +9,17 @@
 // operator. ?input=mouse skips all of it and uses the mouse (development).
 //
 // TouchDesigner network               here
-//   photo_lib, photo_cut, name_lib, concept_lib -> photos.js (+ shared/library.js for the CSV files)
+//   photo_lib, photo_cut, photo_depth,
+//   name_lib, concept_lib                       -> photos.js (+ shared/library.js for the CSV files)
 //   touch_input (+ script_touch_vel)            -> touch.js
 //   filter_zones                                -> zones.js (+ server/ for the phones)
 //   script_reveal / _connect / _concepts        -> network.js (materials.js, links.js, words.js)
 //   particle_field/geo_particles                -> particles.js + folds.js (the web)
 //   particle_field/geo_reveal                   -> reveal.js (the material at every hand)
-//   particle_field/geo_concepts                 -> overlay.js (the innovation words, as HTML text)
+//   particle_field/glsl_words                   -> compositor.js + shaders/words.wgsl
 //   particle_field/cam_wall                     -> camera.js
-//   render_* -> grade -> reveal -> bloom        -> compositor.js
+//   render_* -> grade -> reveal -> halo -> bloom -> compositor.js
+//   (join panel + QR code, phone zone tags)     -> overlay.js (not in TouchDesigner)
 //   speed_time (Flow Speed)                     -> `time` (below)
 
 import * as THREE from 'three/webgpu';
@@ -28,8 +30,8 @@ import {
 	concepts as conceptConfig, connect as connectConfig, field, physics, reveal as revealConfig,
 	touch as touchConfig, view, zones as zoneConfig,
 } from '../shared/config.js';
-import { fetchConcepts, fetchLibrary } from '../shared/library.js';
-import { createTextTexture, loadCutoutTexture, loadPhotoTexture, THUMB } from './photos.js';
+import { fetchColours, fetchConcepts, fetchLibrary } from '../shared/library.js';
+import { createTextTexture, loadCutoutTexture, loadDepthTexture, loadPhotoTexture, THUMB } from './photos.js';
 import { createZones } from './zones.js';
 import { createNetwork } from './network.js';
 import { createCompositor } from './compositor.js';
@@ -152,13 +154,21 @@ async function init() {
 
 	if (mouseOnly) showMessage('Loading photos…');
 	const library = await fetchLibrary();
-	const [{ texture: photoTexture, thumbs: photoThumbs }, { texture: cutTexture, thumbs: cutThumbs }, concepts] = await Promise.all([
+	const [
+		{ texture: photoTexture, thumbs: photoThumbs }, { texture: cutTexture, thumbs: cutThumbs }, depthTexture,
+		concepts, colours,
+	] = await Promise.all([
 		loadPhotoTexture(library.photos, { contrast: field.photoContrast }),
 		loadCutoutTexture(library.photos),
+		loadDepthTexture(library.photos),
 		fetchConcepts(),
+		fetchColours(),
 	]);
-	// name_lib: material names (title, capitals), for the hidden name inside a material
-	const nameTexture = createTextTexture(library.photos.map((p) => p.title.trim().toUpperCase()));
+	// name_lib: the short wall names (capitals), for the hidden name inside a material;
+	// the concept names are those short names (innovation_names.csv name_on_wall)
+	const nameTexture = createTextTexture(library.photos.map((p) => (concepts[p.id]?.name ?? p.title).trim().toUpperCase()));
+	// concept_lib: the same names in lower case, for the floating words (words.wgsl)
+	const conceptTexture = createTextTexture(concepts.map((c) => c.name.trim().toLowerCase()));
 	showMessage('');
 	// ?points= must be a positive whole number; anything else falls back to the default.
 	const pointsParam = Math.floor(Number(params.get('points')));
@@ -168,9 +178,9 @@ async function init() {
 	const wallCam = createWallCamera();
 	const zones = createZones(library.groups, zoneConfig);
 	const look = { photos: photoThumbs, cuts: cutThumbs, size: THUMB };
-	const network = createNetwork({ library: { ...library, concepts }, look });
+	const network = createNetwork({ library: { ...library, concepts }, colours, look });
 	const hands = texture(network.texture);
-	const compositor = createCompositor({ renderer, cutTexture, hands });
+	const compositor = createCompositor({ renderer, cutTexture, conceptTexture, hands });
 
 	// what every particle system reads besides its own parameters
 	const shared = {
@@ -185,7 +195,9 @@ async function init() {
 	const wallTexture = compositor.wallTexture;
 	const zoneTexture = zones.texture;
 	const particles = createParticles({ count, photoTexture, cutTexture, zoneTexture, shared });
-	const reveal = createReveal({ count: revealConfig.points, cutTexture, nameTexture, wallTexture, zoneTexture, shared });
+	const reveal = createReveal({
+		count: revealConfig.points, cutTexture, nameTexture, depthTexture, wallTexture, zoneTexture, shared,
+	});
 	// one scene per layer: they are rendered into separate images (compositor.js)
 	const scenes = Object.fromEntries([['web', particles], ['reveal', reveal]]
 		.map(([name, system]) => [name, new THREE.Scene().add(system.mesh)]));
@@ -198,7 +210,7 @@ async function init() {
 	drawInvite(document.querySelector('.invite-hand'), document.querySelector('.invite-ring'));
 	const invite = createInvite(document.querySelector('#invite'), canvas, touchConfig);
 
-	const overlay = createOverlay({ canvas, camera: wallCam.camera, library, concepts, cfg: zoneConfig, conceptCfg: conceptConfig });
+	const overlay = createOverlay({ canvas, camera: wallCam.camera, library, cfg: zoneConfig });
 	const room = wallRoom();
 	connectPhones({
 		room,
@@ -289,11 +301,10 @@ async function init() {
 		const slots = touch.update(dt);
 		// one frame behind the touches: invisible, and it needs this frame's `touching`
 		touch.setInvite(invite.update(dt, touch.touching, wall));
-		const words = network.update({
+		network.update({
 			dt, now: now / 1000, time, slots, phones, wall,
-			cfg: { field, reveal: revealConfig, connect: connectConfig, concepts: conceptConfig },
+			cfg: { field, reveal: revealConfig, connect: connectConfig, concepts: conceptConfig, zones: zoneConfig },
 		});
-		overlay.updateWords(words);
 		shared.uniforms.view.value.set(0, 0, wall.x, wall.y); // the camera looks at the wall centre
 		// each matrix column is one touch (column-major: elements[4k .. 4k+3])
 		slots.forEach((t, k) => {
@@ -311,6 +322,7 @@ async function init() {
 		particles.update({ ...common, renderer, wall, revealOn: revealConfig.on });
 		renderer.compute(particles.compute);
 		compositor.renderWall(scenes.web, wallCam.camera, field);
+		compositor.renderWords(wall, conceptConfig);
 
 		// the materials (skipped while switched off)
 		if (revealConfig.on) {
@@ -319,7 +331,7 @@ async function init() {
 		}
 		compositor.renderReveal(revealConfig.on && scenes.reveal, wallCam.camera);
 
-		compositor.render({ wall, time, r: revealConfig, f: field });
+		compositor.render({ wall, time, r: revealConfig, c: conceptConfig, f: field });
 		compositor.renderDensity();
 
 		fpsFrames++;

@@ -1,5 +1,5 @@
 // The web: the main particle field of the wall (400 000 particles).
-// Port of /project1/particle_field/geo_particles (Particle_Web_v28):
+// Port of /project1/particle_field/geo_particles (Particle_Web_Final):
 //   glsl_field + glsl_sim     -> particleStep() in shaders/particles.wgsl (+ sim.wgsl)
 //   glsl_folds (fold light)   -> folds.js, read here as a texture
 //   glsl_sphere               -> shaders/glow.wgsl

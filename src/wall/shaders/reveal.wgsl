@@ -1,6 +1,6 @@
 // Material Reveal, built from particles: target + physics, one step per frame.
 //
-// 1:1 WGSL port of /project1/particle_field/geo_reveal/glsl_field (Particle_Web_v28), with
+// 1:1 WGSL port of /project1/particle_field/geo_reveal/glsl_field (Particle_Web_Final), with
 // glsl_sim fused in through springStep() (sim.wgsl). Called from src/wall/reveal.js through
 // wgslFn(); the main function must stay FIRST in this file.
 //
@@ -16,6 +16,9 @@
 //     stretch out and pull back, waves run across it, density varies and loose particles
 //     drift out and are pulled back. The core stays steadiest so the material stays
 //     recognisable. Now and then part of it gathers into the material's own name;
+//   - volume: a depth map per photo (made from the cut-out's outline) gives flat photos
+//     shading and depth, so they read as objects; a second after arriving a particle locks
+//     onto its spot (blobW 3) so the photo stays sharp;
 //   - when the hand leaves, the edges let go first and particles drift back into the web,
 //     slowly taking on the web's colours again: nothing disappears at once.
 //
@@ -28,11 +31,14 @@
 //   form  = (formation time (s), travel time (s), reach (m), unused)
 //   org   = (organic movement 0..1, density variation 0..1, hidden name amount, hidden name rhythm (s))
 //   relTime = release time (s)
+//   vol   = (volume shading 0..1.5, volume depth (m), unused, unused)
 //   sim, phys, view, touchA, touchB, zoneData, density: for springStep() (sim.wgsl)
 //   hands = per-frame hand data (network.js): row 0 = (x, y, strength, photo id or -1),
 //           row 1 = (seconds since the material was chosen, seconds since the hand left)
 //   cut   = the cut-out photos (photos.js): RGBA premultiplied, v up, layer = photo id
 //   names = the material names (photos.js): white text in .r, v up, layer = photo id
+//   depth = the volume maps (photos.js, photo_depth): R depth, G shade lit from the top
+//           left, B how flat the photo is; v up, layer = photo id
 //   wall  = the graded wall image of this frame (colour of the web where a particle starts)
 fn revealStep(
 	id: u32,
@@ -44,6 +50,7 @@ fn revealStep(
 	form: vec4f,
 	org: vec4f,
 	relTime: f32,
+	vol: vec4f,
 	sim: vec4f,
 	phys: vec4f,
 	view: vec4f,
@@ -55,6 +62,8 @@ fn revealStep(
 	cutSampler: sampler,
 	names: texture_2d_array<f32>,
 	namesSampler: sampler,
+	depth: texture_2d_array<f32>,
+	depthSampler: sampler,
 	wall: texture_2d<f32>,
 	wallSampler: sampler,
 	density: texture_2d<f32>,
@@ -103,7 +112,15 @@ fn revealStep(
 		var inside = m.a >= 0.5;
 		var matCol = m.rgb / max(m.a, 1e-3);          // un-premultiply: true colours
 		let lum = dot(matCol, vec3f(0.299, 0.587, 0.114));
-		var home = vec3f(c + (uv - 0.5) * S, (lum - 0.5) * look.y);
+		// volume: a depth map made from the cut-out's outline (photo_depth, made by
+		// materialen_db_depth/make_depth.py) - R depth, G shade lit from the top-left,
+		// B how flat the photo is. Flat (often white) photos get shading and depth
+		// so they read as objects; photos with their own light and shadow barely change.
+		let dm = textureSampleLevel(depth, depthSampler, uv, i32(layer + 0.5), 0.0).rgb;
+		let volS = vol.x * mix(0.3, 1.0, dm.b);
+		matCol *= mix(1.0, 0.8, dm.b * min(vol.x, 1.0));   // flat whites a little lower, so the shading survives the bloom
+		matCol = max(matCol * (1.0 + (dm.g * 2.0 - 1.0) * 1.5 * volS), vec3f(0.0));
+		var home = vec3f(c + (uv - 0.5) * S, (lum - 0.5) * look.y * (1.0 - 0.6 * dm.b) + (dm.r - 0.3) * vol.y);
 
 		// ===== organic life of the formed material =====
 		// how deep inside the silhouette this spot is: 0 = outline, 1 = core
@@ -169,6 +186,7 @@ fn revealStep(
 
 		// ===== hidden name: now and then part of the material gathers into its own name,
 		// in its own colours, and melts back into the material =====
+		var inName = false;
 		if (rRnd(id, 95u) < org.z) {
 			let ph = 0.5 + 0.5 * sin(t * 6.2832 / max(org.w, 1.0) + f32(hand) * 2.3 + rRnd(mk, 96u) * 6.0);
 			let gather = smoothstep(0.55, 0.85, ph);
@@ -206,6 +224,7 @@ fn revealStep(
 					}
 					home = mix(home, vec3f(lp, 0.05), vec3f(gather));
 					inside = true;
+					inName = true;
 				}
 			}
 		}
@@ -281,7 +300,11 @@ fn revealStep(
 		let size = look.x * mix(0.8, 1.3, pow(rRnd(id, 40u), 1.5)) * mix(0.7, 1.0, colMix) * looseSize;
 		targetCol = vec4f(col, alpha);
 		targetSz = select(0.0, size, inside && u > 0.0);
-		blobW = select(1.0, 2.0, streamer);   // streamers restart at the hand: the sim snaps them
+		// settled: a second after arriving, a particle locks onto its spot (the sim follows
+		// the target exactly, blobW 3) so the photo stays sharp; loose dust, streamers and
+		// released particles keep their physics
+		let settled = !streamer && (age - delay - dur) > 1.0 && ou <= 0.0 && looseFade > 0.999 && !inName;
+		blobW = select(select(1.0, 3.0, settled), 2.0, streamer);   // streamers restart at the hand: the sim snaps them
 	}
 
 	return springStep(id, prevP, prevV, prevC, tgt, targetCol, targetSz, blobW,

@@ -1,14 +1,20 @@
 // Which material appears at each hand (Material Reveal).
-// Port of /project1/particle_field/script_reveal (Particle_Web_v28).
+// Port of /project1/particle_field/script_reveal (Particle_Web_Final).
 //
-// The moment a hand arrives, the material of the particle form nearest to that hand is
-// locked (same forms and photo cycle as makeForm() in shaders/particles.wgsl). It stays
-// for as long as that hand stays, so the image does not switch while you look at it. When
-// the hand leaves, the material keeps its photo for Release Time, so its particles can flow
-// back into the web instead of vanishing with the touch.
+// The moment a hand arrives, a material whose colours match the web under that hand is
+// locked (the material of the nearest particle form gets a head start; same forms and photo
+// cycle as makeForm() in shaders/particles.wgsl). It stays for as long as that hand stays, so
+// the image does not switch while you look at it.
+//
+// A material is anchored where it formed: it does not follow the hand. When a hand moves on
+// to another part of the wall, the material it leaves behind stays put and flows back into
+// the web there, and a new one forms at the new spot in its own slot. Materials live in
+// MAX_SLOTS slots (the reveal shader splits its particles over 4); a slot is not tied to a
+// hand. When the hand leaves, the material keeps its photo for Release Time, so its particles
+// can flow back into the web instead of vanishing with the touch.
 //
 // Touching a floating innovation word forms that innovation instead (words.js), and a
-// product picked on a phone forms exactly that product at its zone (assignColumns()).
+// product picked on a phone forms exactly that product at its zone (phone_link ForcedPid).
 //
 // Plain logic without three.js, so it runs (and is tested) in Node too.
 
@@ -33,37 +39,73 @@ const smooth = (a, b, x) => {
 
 const TAU = 6.28318530718;
 
-// The material a hand gets at (x, y), skipping materials that another hand already shows
-// (exclude). Several forms overlap everywhere: the nearest one may show only its dimmed
-// studio background right there while the colour you actually see comes from another, so
-// every form is scored by its weight at that point (as in particles.wgsl) times how bright
-// the colour is that it shows there. And the spot may be an orange corner of a product that
-// is white overall: so the material is the product whose own colour (the cut-out, on the
-// thumbnails) is closest to the colour you see, preferring the photos at that spot.
-// field = config.field, wall = visible wall {x, y} (m), time = flow time,
-// library = { photos, groups }, look = { photos, cuts, size } thumbnails from photos.js
-// (optional: without them the nearest form wins).
-export function nearestPid(x, y, exclude, ctx) {
-	const found = formsAt(x, y, ctx).sort((p, q) => q.score - p.score || p.pid - q.pid);
-	if (ctx.look) {
-		const seen = found[0].colour;
-		const here = new Map();
-		for (const f of found) here.set(f.pid, Math.max(here.get(f.pid) ?? 0, f.w));
-		let best = -1;
-		let bestCost = Infinity;
-		productColours(ctx.look, ctx.library.photos.length).forEach((c, pid) => {
-			if (exclude.has(pid)) return;
-			const cost = colourDistance(c, seen) - HERE_BONUS * (here.get(pid) ?? 0);
-			if (cost < bestCost) [best, bestCost] = [pid, cost];
-		});
-		if (best >= 0) return best;
+export const MAX_SLOTS = 4; // must match MAX_HANDS in shaders/reveal.wgsl
+const MOVE_ON = 0.5;        // hand further than this x material size from it = another spot
+const LEAVE_FADE = 0.6;     // seconds a left-behind material takes to let go (like lifting the hand)
+
+// The web's form k at flow time t: centre (m), shape, the photo it shows (pid), the next
+// one (pidB), the crossfade phase (ph) and its photo sequence (seq, step). Must match
+// makeForm() in particles.wgsl (also mirrored in words.js through this function).
+// field = config.field, wall = visible wall {x, y} (m), nPhotos = photo count
+export function webForm(k, t, field, wall, nPhotos) {
+	const seedU = Math.floor(field.seed * 7919) >>> 0;
+	const n = Math.max(1, Math.min(8, Math.floor(field.blobs)));
+	const slot = (k + 0.5) / n - 0.5;
+	const jx = (rnd(k, 12, seedU) - 0.5) * 0.5 / n;
+	const bx = (slot + jx) * wall.x;
+	const by = (rnd(k, 13, seedU) - 0.5) * wall.y * 0.7;
+	const fx = 0.07 + 0.08 * rnd(k, 20, seedU);
+	const fy = 0.07 + 0.08 * rnd(k, 21, seedU);
+	const phx = rnd(k, 22, seedU) * TAU;
+	const phy = rnd(k, 23, seedU) * TAU;
+	const cx = bx + field.drift * Math.sin(t * fx + phx);
+	const cy = by + field.drift * 0.6 * Math.sin(t * fy + phy);
+	const r = field.blobSizeMin + (field.blobSizeMax - field.blobSizeMin) * rnd(k, 11, seedU);
+	const a = rnd(k, 14, seedU) * TAU + t * (rnd(k, 24, seedU) - 0.5) * 0.08;
+	const breathe = 1 + 0.08 * Math.sin(t * 0.21 + phx * 1.7);
+	const stx = (1 + 0.6 * rnd(k, 15, seedU)) * breathe;
+	const sty = (0.65 + 0.35 * rnd(k, 16, seedU)) * breathe;
+	const offs = hashU(seedU + 3) % nPhotos;
+	const cyc = t / Math.max(field.imageCycle, 1) + rnd(k, 25, seedU);
+	const step = Math.floor(cyc);
+	const seq = k * 7 + offs;
+	return {
+		c: [cx, cy], r, a, stx, sty, step, seq,
+		ph: cyc - step,
+		pid: (seq + step * 3) % nPhotos,
+		pidB: (seq + (step + 1) * 3) % nPhotos,
+	};
+}
+
+const formCount = (field) => Math.max(1, Math.min(8, Math.floor(field.blobs)));
+
+// Position of (x, y) in form F's own frame, in units of its size.
+function local(F, x, y) {
+	const vx = x - F.c[0];
+	const vy = y - F.c[1];
+	return [
+		(Math.cos(F.a) * vx + Math.sin(F.a) * vy) / (F.stx * F.r),
+		(-Math.sin(F.a) * vx + Math.cos(F.a) * vy) / (F.sty * F.r),
+	];
+}
+
+// _nearestPid: the photo shown by the particle form nearest to (x, y), skipping materials
+// that another hand already shows (exclude). ctx = { field, wall, time, library }.
+export function nearestPid(x, y, exclude, { field, wall, time, library }) {
+	const nPhotos = Math.max(library.photos.length, 1);
+	const found = [];
+	for (let k = 0; k < formCount(field); k++) {
+		const F = webForm(k, time, field, wall, nPhotos);
+		const [lx, ly] = local(F, x, y);
+		found.push({ d: lx * lx + ly * ly, pid: smooth(0.55, 1, F.ph) > 0.5 ? F.pidB : F.pid });
 	}
-	// a material that no other hand shows right now: the most visible form first
+	found.sort((p, q) => p.d - q.d);
+	// a material that no other hand shows right now: nearest form first
 	const free = found.find((f) => !exclude.has(f.pid));
 	if (free) return free.pid;
-	// all taken: a neighbour from the same group as the most visible form
+	// all taken: a neighbour from the same group as the nearest form
 	const pid = found[0].pid;
-	const g = ctx.library.groups[ctx.library.photos[pid].groupId];
+	const g = library.groups[library.photos[pid].groupId];
 	const count = Math.max(g.count, 1);
 	for (let s = 1; s < count; s++) {
 		const cand = g.start + ((pid - g.start + s) % count);
@@ -77,88 +119,87 @@ const PHOTO_SPAN = 0.9;  // particles.wgsl
 
 // Every photo the forms show at (x, y): { pid, w (its form's weight there, 0..1, times its
 // share of the form while the form crossfades to its next photo), colour (0..1 rgb it shows
-// there), score (w x brightness) }. Mirrors makeForm(), formPid(), the form weights and
-// photoCol() of particles.wgsl.
-export function formsAt(x, y, { field, wall, time: t, library, look }) {
-	const seedU = Math.floor(field.seed * 7919) >>> 0;
-	const n = Math.max(1, Math.min(8, Math.floor(field.blobs)));
+// there) }. Mirrors makeForm(), formPid(), the form weights and photoCol() of particles.wgsl.
+// ctx = { field, wall, time, library, look } (look: photo thumbnails from photos.js)
+export function formsAt(x, y, { field, wall, time, library, look }) {
 	const nPhotos = Math.max(library.photos.length, 1);
-	const cycle = Math.max(field.imageCycle, 1);
-	const offs = hashU(seedU + 3) % nPhotos;
 	const forms = [];
-	for (let k = 0; k < n; k++) {
-		// must match makeForm() in particles.wgsl
-		const slot = (k + 0.5) / n - 0.5;
-		const jx = (rnd(k, 12, seedU) - 0.5) * 0.5 / n;
-		const bx = (slot + jx) * wall.x;
-		const by = (rnd(k, 13, seedU) - 0.5) * wall.y * 0.7;
-		const fx = 0.07 + 0.08 * rnd(k, 20, seedU);
-		const fy = 0.07 + 0.08 * rnd(k, 21, seedU);
-		const phx = rnd(k, 22, seedU) * TAU;
-		const phy = rnd(k, 23, seedU) * TAU;
-		const cx = bx + field.drift * Math.sin(t * fx + phx);
-		const cy = by + field.drift * 0.6 * Math.sin(t * fy + phy);
-		const r = field.blobSizeMin + (field.blobSizeMax - field.blobSizeMin) * rnd(k, 11, seedU);
-		const a = rnd(k, 14, seedU) * TAU + t * (rnd(k, 24, seedU) - 0.5) * 0.08;
-		const breathe = 1 + 0.08 * Math.sin(t * 0.21 + phx * 1.7);
-		const stx = (1 + 0.6 * rnd(k, 15, seedU)) * breathe;
-		const sty = (0.65 + 0.35 * rnd(k, 16, seedU)) * breathe;
-		const vx = x - cx;
-		const vy = y - cy;
-		const lx = (Math.cos(a) * vx + Math.sin(a) * vy) / (stx * r);
-		const ly = (-Math.sin(a) * vx + Math.cos(a) * vy) / (sty * r);
-		const cyc = t / cycle + rnd(k, 25, seedU);
-		const step = Math.floor(cyc);
+	for (let k = 0; k < formCount(field); k++) {
+		const F = webForm(k, time, field, wall, nPhotos);
+		const [lx, ly] = local(F, x, y);
 		// crossfade: this share of the form's particles already shows the next photo, in
 		// regions that drift with a noise field (formPid()), so count both photos by share
-		const next = smooth(0.55, 1, cyc - step);
+		const next = smooth(0.55, 1, F.ph);
 		const d = (lx * lx + ly * ly) / (SIGMA * SIGMA);
-		for (const [s, share] of [[step, 1 - next], [step + 1, next]]) {
-			if (share > 0) forms.push({ pid: (k * 7 + offs + s * 3) % nPhotos, share, d, lx, ly });
+		for (const [pid, share] of [[F.pid, 1 - next], [F.pidB, next]]) {
+			if (share > 0) forms.push({ pid, share, d, lx, ly });
 		}
 	}
 	const dMin = Math.min(...forms.map((f) => f.d));
-	return forms.map(({ pid, share, d, lx, ly }) => {
-		const w = Math.exp(-0.5 * (d - dMin)) * share;
-		const colour = look ? shownColour(look, pid, lx, ly, field.photoBackground ?? 1) : [1, 1, 1];
-		return { pid, w, colour, score: w * Math.max(...colour) };
-	});
+	return forms.map(({ pid, share, d, lx, ly }) => ({
+		pid,
+		w: Math.exp(-0.5 * (d - dMin)) * share,
+		colour: look ? shownColour(look, pid, lx, ly, field.photoBackground ?? 1) : [1, 1, 1],
+	}));
 }
 
-const HERE_BONUS = 0.12; // how much closer in colour another product must be to beat one at the spot
-
-// Hue and saturation (the colour scaled to its brightest channel) count fully, brightness a
-// little: a dimmed orange is still orange.
-function colourDistance(a, b) {
-	const ma = Math.max(...a, 1e-3);
-	const mb = Math.max(...b, 1e-3);
-	const hue = Math.hypot(a[0] / ma - b[0] / mb, a[1] / ma - b[1] / mb, a[2] / ma - b[2] / mb);
-	return hue + 0.3 * Math.abs(ma - mb);
+// _webColour: the colour a visitor sees in the web around (x, y), as (mean rgb, saturation,
+// brightness), weighted to the bright spots. TD averages the graded web image within
+// `radius`; here the same forms are evaluated on the CPU (formsAt()) at a few points of that
+// disc, so no image has to be read back from the GPU. null = nothing lit there.
+export function webColour(x, y, ctx, radius = 0.45) {
+	const pts = [[0, 0]];
+	for (let k = 0; k < 8; k++) pts.push([Math.cos(k * TAU / 8) * radius * 0.6, Math.sin(k * TAU / 8) * radius * 0.6]);
+	const sum = [0, 0, 0];
+	let sat = 0;
+	let lumSum = 0;
+	let wSum = 0;
+	for (const [ox, oy] of pts) {
+		const forms = formsAt(x + ox, y + oy, ctx);
+		const fw = forms.reduce((s, f) => s + f.w, 0) || 1;
+		const col = [0, 1, 2].map((i) => forms.reduce((s, f) => s + f.w * f.colour[i], 0) / fw);
+		const lum = 0.299 * col[0] + 0.587 * col[1] + 0.114 * col[2];
+		const w = Math.max(lum, 0) ** 2;
+		for (let i = 0; i < 3; i++) sum[i] += col[i] * w;
+		sat += (Math.max(...col) - Math.min(...col)) * w;
+		lumSum += lum * w;
+		wSum += w;
+	}
+	if (wSum < 1e-4) return null;
+	return { rgb: sum.map((v) => v / wSum), sat: sat / wSum, lum: lumSum / wSum };
 }
 
-// Average colour of every product: its photo under the cut-out (alpha-weighted), or the
-// whole photo without its studio background when there is no cut-out. Computed once per
-// look and kept on it.
-function productColours(look, n) {
-	if (look.colours) return look.colours;
-	const px = look.size * look.size;
-	look.colours = Array.from({ length: n }, (_, pid) => {
-		const sum = [0, 0, 0, 0];
-		const rest = [0, 0, 0, 0];
-		for (let j = pid * px * 4; j < (pid + 1) * px * 4; j += 4) {
-			const c = [look.photos[j] / 255, look.photos[j + 1] / 255, look.photos[j + 2] / 255];
-			const a = look.cuts[j + 3] / 255;
-			for (let k = 0; k < 3; k++) sum[k] += c[k] * a;
-			sum[3] += a;
-			if (!isBlank(c)) {
-				for (let k = 0; k < 3; k++) rest[k] += c[k];
-				rest[3]++;
-			}
-		}
-		const [r, g, b, w] = sum[3] > px * 0.02 ? sum : rest[3] ? rest : [1, 1, 1, 1];
-		return [r / w, g / w, b / w];
-	});
-	return look.colours;
+// _colourKey: hue as the share of each channel, and how colourful it is for its brightness
+const colourKey = (rgb, sat, lum) => {
+	const s = rgb[0] + rgb[1] + rgb[2] + 1e-4;
+	return [[rgb[0] / s, rgb[1] / s, rgb[2] / s], sat / (lum + 0.05)];
+};
+
+// _matchPid: the material whose colours (colors.csv: the product's own colour) match the web
+// where the hand is, so the particles that come to the hand carry that zone's colour. The
+// material of the nearest web form gets a small head start; the pick is random among the few
+// best matches so a zone does not always give the same product.
+// ctx = { field, wall, time, library, look, colours, random }
+export function matchPid(x, y, exclude, ctx) {
+	const near = nearestPid(x, y, exclude, ctx);
+	const web = ctx.look ? webColour(x, y, ctx) : null;
+	if (!web || !ctx.colours?.length) return near;
+	const [cw, kw] = colourKey(web.rgb, web.sat, web.lum);
+	const scored = [];
+	for (const c of ctx.colours) {
+		if (exclude.has(c.id)) continue;
+		const [cp, kp] = colourKey([c.r, c.g, c.b], c.sat, c.lum);
+		let dist = (Math.abs(cw[0] - cp[0]) + Math.abs(cw[1] - cp[1]) + Math.abs(cw[2] - cp[2])) * 4 + Math.abs(kw - kp) * 0.3;
+		if (c.id === near) dist -= 0.06;
+		scored.push([dist, c.id]);
+	}
+	if (!scored.length) return near;
+	scored.sort((a, b) => a[0] - b[0]);
+	const best = scored.slice(0, 4);
+	const wts = best.map(([d]) => 1 / (0.02 + d - best[0][0]));
+	let r = (ctx.random ?? Math.random)() * wts.reduce((a, b) => a + b, 0);
+	for (let i = 0; i < best.length; i++) if ((r -= wts[i]) <= 0) return best[i][1];
+	return best[best.length - 1][1];
 }
 
 // photoCol() of particles.wgsl on the thumbnails: the photo across the form (mirrored
@@ -192,61 +233,79 @@ const isBlank = (c) => {
 	return mx >= 0.86 && mx - Math.min(c[0], c[1], c[2]) <= 0.09;
 };
 
-// The material reveal has a few hand columns (MAX_HANDS in shaders/reveal.wgsl). Every
-// source that wants a material (a touch slot, a phone's product) gets one and keeps it while
-// it is there; after it left, the column stays reserved until its material has flowed back
-// (prev[k].pid < 0), so the particles of one material never jump to another.
-// cols = per column the last source or null (changed in place), sources = this frame's
-// [{ key, x, y, s, pid (forced photo id or -1) }], prev = last frame's update() result.
-// Returns the input for update(): per column { x, y, s, pid }.
-export function assignColumns(cols, sources, prev) {
-	const here = new Set(sources.map((src) => src.key));
-	cols.forEach((c, k) => {
-		if (c && !here.has(c.key) && !(prev[k]?.pid >= 0)) cols[k] = null;
-	});
-	for (const src of sources) {
-		let k = cols.findIndex((c) => c?.key === src.key);
-		if (k < 0) k = cols.indexOf(null);
-		if (k >= 0) cols[k] = src; // all columns busy: no material, like a 5th hand in TD
-	}
-	return cols.map((c) => (c
-		? { ...c, s: here.has(c.key) ? c.s : 0 }
-		: { x: 0, y: 0, s: 0, pid: -1 }));
-}
+// The onCook of script_reveal. Returns update(), which gives per material slot
+// { x, y (where it formed, fixed), s, pid (-1 = none), age (s since chosen), rel (s since the
+// hand left or moved on, 0 = stays) }.
+export function createMaterials() {
+	const slots = Array.from({ length: MAX_SLOTS }, () => ({
+		pid: -1, x: 0, y: 0, since: 0, rel: -1, hand: null, s: 0, sRel: 0,
+	}));
+	const prevS = new Map(); // hand key -> last strength
+	const down = new Map();  // hand key -> rising or holding (not fading)
 
-// slotCount = hand columns. Returns update(), which gives per slot
-// { x, y, s, pid (-1 = none), age (s since chosen), rel (s since the hand left, 0 = stays) }.
-export function createMaterials(slotCount) {
-	const state = Array.from({ length: slotCount }, () => ({ pid: -1, since: 0, relStart: -1, prevS: 0 }));
-
-	// slots = touch slots {x, y, s}, now = wall clock (s), releaseTime = Revealrelease (s),
-	// choose(x, y, inUse, slot) = the photo id a new hand at (x, y) shows
-	return function update(slots, now, releaseTime, choose) {
+	// hands = this frame's [{ key, x, y, s }] (touches and phone products; a hand that is gone
+	// counts as lifted), now = wall clock (s), dt (s), cfg = { releaseTime, size },
+	// choose(x, y, inUse, hand) = the photo id a new hand at (x, y) shows
+	return function update(hands, now, dt, { releaseTime, size }, choose) {
 		const relTime = Math.max(releaseTime, 0.1);
-		return slots.map(({ x, y, s }, i) => {
-			const st = state[i];
-			if (st.pid < 0) {
-				if (s > 0 && s >= st.prevS) {
-					const inUse = new Set(state.filter((o) => o.pid >= 0).map((o) => o.pid));
-					st.pid = choose(x, y, inUse, slots[i]);
-					st.since = now;
-					st.relStart = -1;
-				}
-			} else {
-				if (s > st.prevS + 1e-4) st.relStart = -1;                          // hand (back) on the wall
-				else if (s < st.prevS - 1e-6 && st.relStart < 0) st.relStart = now; // hand left: flow out
-				if (st.relStart >= 0 && s <= 0 && now - st.relStart > relTime) {
-					st.pid = -1;                                                    // fully flowed back: slot free
-					st.relStart = -1;
+		const list = [...hands];
+		for (const key of prevS.keys()) {
+			if (!list.some((h) => h.key === key)) list.push({ key, x: 0, y: 0, s: 0 });
+		}
+		// a hand is 'down' from the moment its strength rises until it starts to fall: a
+		// fading hand (whose value may hold still for a frame) never starts a new material
+		for (const h of list) {
+			const p = prevS.get(h.key) ?? 0;
+			if (h.s <= 0 || h.s < p - 1e-6) down.set(h.key, false);
+			else if (h.s > p + 1e-6) down.set(h.key, true);
+		}
+		const release = (sl, fade) => {
+			sl.hand = null;
+			if (sl.rel < 0) [sl.rel, sl.sRel] = [now, fade ? sl.s : -1];
+		};
+
+		for (const h of list) {
+			const p = prevS.get(h.key) ?? 0;
+			let sl = slots.find((o) => o.hand === h.key && o.pid >= 0) ?? null;
+			if (sl) {
+				if (h.s <= 0 || h.s < p - 1e-6) {
+					release(sl, false);                                 // hand lifted: it fades
+					sl = null;
+				} else if (Math.hypot(h.x - sl.x, h.y - sl.y) > size * MOVE_ON) {
+					release(sl, true);                                  // moved on: this one stays and lets go
+					sl = null;
+				} else {
+					sl.s = h.s;
+					sl.rel = -1;
 				}
 			}
-			st.prevS = s;
-			return {
-				x, y, s,
-				pid: st.pid,
-				age: st.pid >= 0 ? now - st.since : 0,
-				rel: st.pid >= 0 && st.relStart >= 0 ? now - st.relStart : 0,
-			};
-		});
+			if (!sl && down.get(h.key) && !slots.some((o) => o.hand === h.key)) {
+				let free = slots.filter((o) => o.pid < 0);
+				if (!free.length) { // all busy: take the one that has flowed back the furthest
+					free = slots.filter((o) => o.hand === null && o.rel >= 0).sort((a, b) => a.rel - b.rel).slice(0, 1);
+				}
+				if (free.length) {
+					const nw = free[0];
+					const inUse = new Set(slots.filter((o) => o.pid >= 0 && o !== nw).map((o) => o.pid));
+					Object.assign(nw, {
+						pid: choose(h.x, h.y, inUse, h), x: h.x, y: h.y, since: now, rel: -1, hand: h.key, s: h.s, sRel: 0,
+					});
+				}
+			}
+			if (h.s > 0) prevS.set(h.key, h.s);
+			else { prevS.delete(h.key); down.delete(h.key); }
+		}
+
+		// strength of materials no hand holds
+		for (const sl of slots) {
+			if (sl.pid < 0 || sl.hand !== null) continue;
+			if (sl.sRel >= 0) sl.s = sl.sRel * Math.max(0, 1 - (now - sl.rel) / LEAVE_FADE); // left behind
+			else sl.s = sl.s > 0 ? Math.max(0, sl.s - dt / LEAVE_FADE) : 0;                    // lifted
+			if (sl.s <= 0 && now - sl.rel > relTime) [sl.pid, sl.rel] = [-1, -1];               // flowed back
+		}
+
+		return slots.map((sl) => (sl.pid >= 0
+			? { x: sl.x, y: sl.y, s: sl.s, pid: sl.pid, age: now - sl.since, rel: sl.rel >= 0 ? now - sl.rel : 0 }
+			: { x: 0, y: 0, s: 0, pid: -1, age: 0, rel: 0 }));
 	};
 }

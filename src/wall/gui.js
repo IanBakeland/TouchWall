@@ -55,6 +55,8 @@ export function createGui({ field, physics, reveal, connect, concepts, touch, zo
 	mat.add(reveal, 'hidden', 0, 0.3).name('Hidden Name');
 	mat.add(reveal, 'hiddenRhythm', 4, 60).name('Hidden Name Rhythm (s)');
 	mat.add(reveal, 'backing', 0, 1).name('Backing Darkness');
+	mat.add(reveal, 'volume', 0, 1.5).name('Volume (shading)');
+	mat.add(reveal, 'volumeDepth', 0, 1).name('Volume Depth (m)');
 
 	const link = gui.addFolder('Connect');
 	link.add(connect, 'on').name('Connect On');
@@ -64,13 +66,13 @@ export function createGui({ field, physics, reveal, connect, concepts, touch, zo
 
 	const words = gui.addFolder('Innovation');
 	words.add(concepts, 'on').name('Innovation On');
-	words.add(concepts, 'textHeight', 0.05, 0.5).name('Text Height (m)');
-	words.add(concepts, 'related', 0, 4, 1).name('Related Words');
-	words.add(concepts, 'stagger', 0, 8).name('Words One By One (s)');
-	words.add(concepts, 'fadeIn', 0.2, 10).name('Gather In (s)');
-	words.add(concepts, 'fadeOut', 0.2, 15).name('Drift Apart (s)');
-	words.add(concepts, 'ambientGap', 2, 60).name('Ambient Word Every (s)');
-	words.add(concepts, 'ambientLife', 2, 60).name('Ambient Word Stays (s)');
+	words.add(concepts, 'textHeight', 0.05, 0.4).name('Text Height (m)');
+	words.add(concepts, 'speed', 0, 0.5).name('Concept Speed (m/s)');
+	words.add(concepts, 'opacity', 0, 1).name('Concept Opacity');
+	words.add(concepts, 'ownOpacity', 0, 1).name('Own Name Opacity');
+	words.add(concepts, 'tint', 0, 1).name('Concept Web Tint');
+	words.add(concepts, 'ambientGap', 2, 40).name('Ambient Word Every (s)');
+	words.add(concepts, 'halo', 0, 1).name('Name Halo');
 
 	const depth = gui.addFolder('Depth & Light');
 	depth.add(field, 'depth', 0, 2).name('Depth Range (m)');
