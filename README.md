@@ -8,7 +8,8 @@ When nobody has touched the wall for 15 s, a **hand made of dots** appears, left
 to invite the next visitor (§1, *The prompt for visitors*).
 
 **The LED portal** (`portal.html`, §8a): the same particle wall on the two LED walls of the
-walk-through portal, as a 3D model you can explore with the mouse or a touchpad. It is not
+walk-through portal, as a 3D model you can explore with the mouse or a touchpad. The portal is
+shown virtually, because we do not have the means to build the real one. It is not
 touchable; its own printed QR code lets phones choose its materials.
 
 **Online demo:** https://ianbakeland.com/TouchWall/ (WebGPU browser needed). A web page cannot
@@ -404,6 +405,11 @@ redeploy it**, or phones will steer the wrong products.
 ---
 
 ## 8a. The LED portal page
+
+**The portal is shown virtually.** We do not have the means to build the real LED portal
+(the frames, the LED walls and their controllers) for the event, so it is presented as this
+3D page on a screen instead. Its QR code, phones and particle system work exactly as they would
+on the real LED walls.
 
 `portal.html` shows the A@W LED portal (the walk-through tunnel at the Hall 4 end of the
 bridge) as a 3D model: a box tunnel of Matrix frames, 3 m wide, 2.5 m high and 3 m deep, two
