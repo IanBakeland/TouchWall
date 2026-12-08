@@ -313,8 +313,9 @@ gone, the wall keeps running without zones, and the other way round.
   a subcategory tag or chip there forms that subcategory in the visitor's zone, opening an
   innovation forms that product, **All** leaves the wall. TouchWall's own `phone.html` stays
   online at `https://ianbakeland.com/TouchWall/phone.html` and works with the same rooms. Phones on any Wi-Fi or on 4G / 5G can join; the wall computer needs
-  internet for this. The QR code is **not on the wall**: it is printed next to it, so the
-  wall needs a fixed room code (below). Without one, the wall gets a random room code (kept
+  internet for this. The QR code is **not on the wall**: based on feedback from user
+  testing it will be printed and placed next to the wall, so the projected image has nothing
+  on top of it. The wall therefore needs a fixed room code (below). Without one, the wall gets a random room code (kept
   in the browser) that no print knows.
 - **Local only (no internet at the venue):** create `.env.local` with empty
   `VITE_PHONE_SERVER=` and `VITE_PHONE_PAGE=` lines and restart `npm start`. The Vite server
