@@ -18,12 +18,13 @@ export function apiUrl(route, params = {}) {
 	return `${ONLINE}api/${route}?${new URLSearchParams(params)}`;
 }
 
-// The wall's room code: from ?room= in the wall's URL, else a random one kept in this
+// The wall's room code: from ?room= in the wall's URL, else VITE_WALL_ROOM (a fixed code for a
+// printed QR code, kept in .env.local so it is not public), else a random one kept in this
 // browser, so a reload of the wall keeps the same QR code and the phones stay connected.
 // Remove 'aw_room' from localStorage (or pass ?room=) to start a new room.
 export function wallRoom() {
-	const fromUrl = new URLSearchParams(location.search).get('room');
-	if (fromUrl) return fromUrl;
+	const fixed = new URLSearchParams(location.search).get('room') || import.meta.env.VITE_WALL_ROOM;
+	if (fixed) return fixed;
 	try {
 		let room = localStorage.getItem('aw_room');
 		if (!room) {

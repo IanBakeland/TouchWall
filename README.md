@@ -312,7 +312,10 @@ gone, the wall keeps running without zones, and the other way round.
   innovation forms that product, **All** leaves the wall. TouchWall's own `phone.html` stays
   online at `https://ianbakeland.com/TouchWall/phone.html` and works with the same rooms. Phones on any Wi-Fi or on 4G / 5G can join; the wall computer needs
   internet for this. Each wall gets a random room code (kept in the browser) inside the QR
-  code, so only people who see the wall can steer it.
+  code, so only people who see the wall can steer it. For a **printed QR code**, fix the code
+  in `.env.local` (`VITE_WALL_ROOM=` 8–64 letters, digits, `-` or `_`; not committed, so the
+  code stays off GitHub) and print `https://ianbakeland.com/AAW_QR_Site/?room=<that code>`.
+  `?room=` in the wall's URL still wins.
 - **Local only (no internet at the venue):** create `.env.local` with empty
   `VITE_PHONE_SERVER=` and `VITE_PHONE_PAGE=` lines and restart `npm start`. The Vite server
   then runs the phone server itself and the QR code holds the computer's Wi-Fi address;
