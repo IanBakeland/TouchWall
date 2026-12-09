@@ -1,6 +1,8 @@
 // Watchdog layer 1, inside the page (layers 2 and 3 are electron/main.js). A wall that runs for days
 // will meet a GPU reset, a stalled loop or a slow leak; this notices it from the inside and asks for a
-// fresh start. In the desktop app that is a seamless swap to a new window; in a plain browser a reload.
+// fresh start. In the desktop app that is a seamless swap to a new window; in a plain browser a reload,
+// and there only for a lost GPU device: a browser pauses drawing in a covered or background window
+// without saying so, which the loop checks below would take for a freeze.
 // Ported from WindowsKinectProjects (WallDemoKinect/src/watchdog.js).
 //   - the WebGPU device is lost or the page failed to start        -> recover()
 //   - the render loop drew nothing for 3.5 s                         -> recover
@@ -55,13 +57,13 @@ export function startWatchdog() {
 	let counted = { frames, time: performance.now() };
 	// a timer, not requestAnimationFrame: it has to run when the loop has stopped
 	setInterval(() => {
-		if (recovering) return;
+		if (recovering || !app) return; // the checks below only in the desktop app (see top)
 		const now = performance.now();
 		// a hidden tab or a minimised window draws nothing on purpose: not a stall
 		if (document.hidden) {
 			lastFrame = now;
 			counted = { frames, time: now };
-			return app?.heartbeat();
+			return app.heartbeat();
 		}
 		if (now - lastFrame > 3500) return recover(`render loop stalled ${Math.round(now - lastFrame)} ms`);
 		const fps = ((frames - counted.frames) * 1000) / Math.max(1, now - counted.time);
@@ -70,6 +72,6 @@ export function startWatchdog() {
 		if (lowFps >= 8) return recover('under 3 fps for 8 s');
 		const mem = performance.memory; // Chromium only
 		if (mem?.jsHeapSizeLimit > 0 && mem.usedJSHeapSize / mem.jsHeapSizeLimit > 0.88) return recover('memory almost full');
-		app?.heartbeat();
+		app.heartbeat();
 	}, 1000);
 }

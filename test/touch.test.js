@@ -71,6 +71,17 @@ test('a moving finger keeps its slot; two far-apart fingers get two slots', () =
 	assert.equal(live(run(0.1)).length, 2);
 });
 
+test('a fast swipe keeps its slot, although the smoothed slot trails the finger by metres', () => {
+	const { pointer, run } = setup({ followLag: 0.25 });
+	pointer('pointerdown', 1, 50, 125);
+	run(0.3);
+	for (let x = 50; x <= 550; x += 10) { // 5 m in 0.85 s: about 6 m/s, 10 cm per frame
+		pointer('pointermove', 1, x, 125);
+		const slots = run(1 / 60);
+		assert.equal(live(slots).length, 1, `still one touch at x = ${x} px`);
+	}
+});
+
 test('more fingers than slots: the extra ones are ignored, nothing breaks', () => {
 	const { pointer, run } = setup();
 	for (let id = 0; id < MAX_TOUCHES + 3; id++) pointer('pointerdown', id, 20 + id * 50, 125);

@@ -71,7 +71,10 @@ export function createNetwork({ library, colours, look }) {
 				const holding = sl.s > 0 && sl.s >= prevS[i];      // fading out = the hand left
 				if (holding && !sl.invite) {
 					if (!taps.has(slotTap[i])) slotTap[i] = nextTap++;
-					taps.set(slotTap[i], { x: sl.x, y: sl.y, until: now + cfg.reveal.tapHold });
+					// The tap stays where the finger first landed: a swipe only moves the particles
+					// (the wake, row 2), it never forms new materials along its way.
+					const first = taps.get(slotTap[i]) ?? sl;
+					taps.set(slotTap[i], { x: first.x, y: first.y, until: now + cfg.reveal.tapHold });
 				}
 				prevS[i] = sl.s;
 			});

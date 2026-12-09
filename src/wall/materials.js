@@ -8,7 +8,8 @@
 //
 // A material is anchored where it formed: it does not follow the hand. When a hand moves on
 // to another part of the wall, the material it leaves behind stays put and flows back into
-// the web there, and a new one forms at the new spot in its own slot. Materials live in
+// the web there, and a new one forms at the new spot in its own slot. (Touches never move on:
+// network.js keeps a touch at the spot where it began, so a swipe only moves the particles.) Materials live in
 // reveal.hands slots (the reveal shader splits its particles over them); a slot is not tied to a
 // hand. When the hand leaves, the material keeps its photo for Release Time, so its particles
 // can flow back into the web instead of vanishing with the touch.

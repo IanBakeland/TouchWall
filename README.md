@@ -294,7 +294,8 @@ Only one copy runs at a time. The Mac build is for Apple Silicon (M1 and newer).
 
 1. **In the page** (`src/shared/watchdog.js`): the WebGPU device is lost or the page could not
    start, the render loop drew nothing for 3.5 s, under 3 fps for 8 s, or the memory is almost full.
-   Then it asks the app for a fresh start. In a plain browser it reloads the page instead.
+   Then it asks the app for a fresh start. In a plain browser (`npm start`) only a lost graphics
+   device reloads the page: a browser pauses drawing in a covered window, which is not a freeze.
 2. **In the app** (`electron/main.js`): the page sends a heartbeat every second; 6.5 s without one
    (a frozen page), no heartbeat within 60 s of starting, or Chromium reporting a crashed page, an
    unresponsive window or a crashed GPU process, all lead to a restart.

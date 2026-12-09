@@ -20,6 +20,9 @@ export function createTouch(canvas, cfg, wallSize) {
 	let touching = false;       // a real hand on the wall in the last update (not the invite)
 	const slots = Array.from({ length: MAX_TOUCHES }, () => ({ x: 0, y: 0, s: 0, r: cfg.radius, vx: 0, vy: 0 }));
 	const prev = slots.map(() => ({ x: 0, y: 0 })); // slot positions of the last update
+	// where each slot's finger really was in the last update: matching uses this, not the
+	// smoothed slot, which trails a fast swipe by more than matchDist (it would become a new touch)
+	const seen = slots.map(() => ({ x: 0, y: 0 }));
 
 	function toWall(e) {
 		const rect = canvas.getBoundingClientRect();
@@ -73,13 +76,13 @@ export function createTouch(canvas, cfg, wallSize) {
 		touching = touches.length > 0;
 		if (invite?.s > 0) touches.push({ ...invite, max: invite.s, isInvite: true });
 
-		// match raw touches to slots: nearest live slot, else the weakest slot
+		// match raw touches to slots: the live slot whose finger was nearest, else the weakest slot
 		for (const { x, y, max = 1, isInvite = false } of touches) {
 			let best = -1;
 			let bestD = cfg.matchDist;
 			slots.forEach((sl, i) => {
 				if (held[i] || sl.s <= 0) return;
-				const d = Math.hypot(sl.x - x, sl.y - y);
+				const d = Math.hypot(seen[i].x - x, seen[i].y - y);
 				if (d < bestD) { best = i; bestD = d; }
 			});
 			if (best < 0) {
@@ -96,6 +99,8 @@ export function createTouch(canvas, cfg, wallSize) {
 			slots[best].x += (x - slots[best].x) * k;
 			slots[best].y += (y - slots[best].y) * k;
 			held[best] = max;
+			seen[best].x = x;
+			seen[best].y = y;
 			slots[best].invite = isInvite; // the invite only pulls the web: no material, no words
 		}
 

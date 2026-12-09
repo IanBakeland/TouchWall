@@ -233,6 +233,25 @@ test('one tap is enough: the material stays tapHold seconds after the hand left'
 	assert.equal(h.s, 0, 'then it lets go and flows back');
 });
 
+test('a swipe moves the particles but forms no new materials: only the first touch shows one', () => {
+	const network = createNetwork({ library: { ...library, concepts }, colours });
+	const netCfg = { field, reveal: revealCfg, connect, concepts: { ...conceptCfg, on: false } };
+	const empty = Array.from({ length: 7 }, () => ({ x: 0, y: 0, s: 0, vx: 0, vy: 0 }));
+	const shown = () => {
+		const d = network.texture.image.data; // row 0: (x, y, strength, photo id) per material slot
+		return Array.from({ length: revealCfg.hands }, (_, k) => ({ x: d[k * 4], pid: d[k * 4 + 3] })).filter((m) => m.pid >= 0);
+	};
+	// one finger lands at x = -2.5 and swipes 5 m to the right in 2 s without lifting
+	for (let k = 0; k <= 20; k++) {
+		const x = -2.5 + k * 0.25;
+		const slots = [{ x, y: 0, s: Math.min(1, 0.2 + k * 0.2), vx: 2.5, vy: 0 }, ...empty];
+		network.update({ dt: 0.1, now: k * 0.1, time: 100, slots, phones: [], wall, cfg: netCfg });
+	}
+	const mats = shown();
+	assert.equal(mats.length, 1, 'one material, from the first touch');
+	assert.ok(Math.abs(mats[0].x - -2.5) < 1e-6, 'where the finger first landed');
+});
+
 test('a phone product forms at its zone through the network', () => {
 	const network = createNetwork({ library: { ...library, concepts }, colours });
 	const netCfg = { field, reveal: revealCfg, connect, concepts: conceptCfg };
