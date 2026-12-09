@@ -113,7 +113,7 @@ learns the empty room for 2 s and goes live.
 People walking past do not know the wall reacts to touch, so we added a prompt for them.
 When the live wall has had **no touch for 15 seconds**, a **hand made of dots** (like the
 particles), a fist whose index finger touches the wall, with a slowly widening ring of dots
-around the fingertip fades in: the call to touch of our virtual demo, without text and with a
+around it fades in: the call to touch of our virtual demo, without text and with a
 pointing finger instead of an open hand. It does not sit in the middle: it shows **5 s on the left**,
 disappears for **5 s**, shows **5 s on the right**, and so on, a little further in or out each
 time. A weak touch sits under it, so the particles gather a little where the hand is: the wall

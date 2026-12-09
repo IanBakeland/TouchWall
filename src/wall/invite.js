@@ -21,13 +21,13 @@ const hash = (i) => { const x = Math.sin(i * 12.9898) * 43758.5453; return x - M
 
 // Draw the dot hand (512 x 440) and the ring (256 x 256) once, as in the demo: the hand
 // silhouette on an offscreen canvas, sampled on a jittered 10 px grid. The hand is a fist
-// with only the index finger out, touching: its fingertip (257, 62 px) sits on the spot (style.css).
+// with only the index finger out; style.css centres it in the ring.
 export function drawInvite(hand, ring) {
 	const sh = Object.assign(document.createElement('canvas'), { width: hand.width, height: hand.height });
 	const s = sh.getContext('2d');
 	s.fillStyle = '#fff';
 	const rr = (x, y, w, h, r = w / 2) => { s.beginPath(); s.roundRect(x, y, w, h, r); s.fill(); };
-	rr(238, 58, 38, 210); // the index finger, straight up
+	rr(238, 140, 38, 130); // the index finger, straight up
 	rr(226, 250, 150, 130, 46); // the fist
 	[[278, 216], [312, 224], [345, 238]].forEach(([x, top]) => rr(x, top, 34, 84)); // the curled fingers' knuckles
 	s.save(); s.translate(244, 352); s.rotate(-0.42); rr(-19, -118, 38, 124); s.restore(); // the thumb, along the side

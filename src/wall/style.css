@@ -127,15 +127,16 @@ body {
 	background: radial-gradient(closest-side, rgb(0 0 0 / 0.85), rgb(0 0 0 / 0.7) 55%, transparent);
 }
 
-/* 512 x 440 px = 0.6 m wide; the index fingertip (257, 62 px) touches the spot */
+/* 512 x 440 px = 0.6 m wide; the centre of the drawn hand (283, 264 px) sits on the spot,
+   in the middle of the ring */
 .invite-hand {
-	left: calc(var(--m) * -0.3012);
-	top: calc(var(--m) * -0.0727);
+	left: calc(var(--m) * -0.3316);
+	top: calc(var(--m) * -0.3088);
 	width: calc(var(--m) * 0.6);
 	animation: invite-breathe 1.85s ease-in-out infinite alternate;
 }
 
-/* a ring of dots slowly widening around the fingertip */
+/* a ring of dots slowly widening around the hand */
 .invite-ring {
 	left: calc(var(--m) * -0.275);
 	top: calc(var(--m) * -0.275);
