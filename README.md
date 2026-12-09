@@ -4,8 +4,8 @@ A wall you can touch. **400 000 particles** form drifting clouds of building-mat
 (the A@W Materiaalmuur). A **LiDAR** at the top of the wall feels where visitors put their
 hands, and the material under each hand gathers into a sharp product shape, then dissolves
 again when they let go. Visitors can also pick a category on their **phone** via a QR code.
-When nobody has touched the wall for 15 s, a **hand made of dots** appears, left then right,
-to invite the next visitor (§1, *The prompt for visitors*).
+When nobody has touched the wall for 15 s, a **hand made of dots** touching the wall with its
+index finger appears, left then right, to invite the next visitor (§1, *The prompt for visitors*).
 
 **The LED portal** (`portal.html`, §8a): the same particle wall on the two LED walls of the
 walk-through portal, as a 3D model you can explore with the mouse or a touchpad. The portal is
@@ -112,8 +112,9 @@ learns the empty room for 2 s and goes live.
 
 People walking past do not know the wall reacts to touch, so we added a prompt for them.
 When the live wall has had **no touch for 15 seconds**, a **hand made of dots** (like the
-particles) with a slowly widening ring of dots fades in: the same call to touch as in our
-virtual demo, without text. It does not sit in the middle: it shows **5 s on the left**,
+particles), a fist whose index finger touches the wall, with a slowly widening ring of dots
+around the fingertip fades in: the call to touch of our virtual demo, without text and with a
+pointing finger instead of an open hand. It does not sit in the middle: it shows **5 s on the left**,
 disappears for **5 s**, shows **5 s on the right**, and so on, a little further in or out each
 time. A weak touch sits under it, so the particles gather a little where the hand is: the wall
 shows what a touch does before anyone tries. The first real touch sends it away at once, and

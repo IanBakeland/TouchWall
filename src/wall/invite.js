@@ -1,12 +1,14 @@
 // The call to touch: after a quiet spell with no hand on the wall, a hand made of dots (like
-// the particles) with a slowly widening ring of dots fades in on the left, stays a few
-// seconds, fades out, and after a pause appears on the right, and so on. A weak touch sits
-// under it, so the particles gather a little there: the wall itself shows what a touch does.
-// The first real touch sends it away; it comes back after the next quiet spell.
+// the particles), a fist touching the wall with its index finger, with a slowly widening ring
+// of dots fades in on the left, stays a few seconds, fades out, and after a pause appears on
+// the right, and so on. A weak touch sits under it, so the particles gather a little there:
+// the wall itself shows what a touch does. The first real touch sends it away; it comes
+// back after the next quiet spell.
 //
 // The hand, ring and dark patch are the call to touch of aaw-virtual-demo
 // (js/interaction/touchwall.js, drawCta / drawRing / drawShade), without its line of text,
-// and bolder (bigger, whiter dots, a stronger ring) so it stays clear on a projection.
+// with a pointing finger instead of its open hand, and bolder (bigger, whiter dots, a
+// stronger ring) so it stays clear on a projection.
 // The demo follows a sensed visitor; this wall cannot see who stands in front of it, so it
 // alternates sides instead.
 
@@ -18,15 +20,17 @@ const INK = '#fff'; // pure white (the demo uses ivory): projected light needs e
 const hash = (i) => { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); }; // fixed jitter
 
 // Draw the dot hand (512 x 440) and the ring (256 x 256) once, as in the demo: the hand
-// silhouette on an offscreen canvas, sampled on a jittered 10 px grid.
+// silhouette on an offscreen canvas, sampled on a jittered 10 px grid. The hand is a fist
+// with only the index finger out, touching: its fingertip (257, 62 px) sits on the spot (style.css).
 export function drawInvite(hand, ring) {
 	const sh = Object.assign(document.createElement('canvas'), { width: hand.width, height: hand.height });
 	const s = sh.getContext('2d');
 	s.fillStyle = '#fff';
-	const rr = (x, y, w, h) => { s.beginPath(); s.roundRect(x, y, w, h, w / 2); s.fill(); };
-	rr(178, 196, 156, 150); // palm
-	[[180, 96], [220, 72], [260, 82], [300, 114]].forEach(([x, top]) => rr(x, top, 34, 236 - top)); // fingers
-	s.save(); s.translate(186, 304); s.rotate(-0.75); rr(-17, -112, 34, 124); s.restore(); // thumb
+	const rr = (x, y, w, h, r = w / 2) => { s.beginPath(); s.roundRect(x, y, w, h, r); s.fill(); };
+	rr(238, 58, 38, 210); // the index finger, straight up
+	rr(226, 250, 150, 130, 46); // the fist
+	[[278, 216], [312, 224], [345, 238]].forEach(([x, top]) => rr(x, top, 34, 84)); // the curled fingers' knuckles
+	s.save(); s.translate(244, 352); s.rotate(-0.42); rr(-19, -118, 38, 124); s.restore(); // the thumb, along the side
 	const shape = s.getImageData(0, 0, hand.width, hand.height).data;
 	const g = hand.getContext('2d');
 	g.fillStyle = INK;
