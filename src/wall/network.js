@@ -10,7 +10,7 @@
 // hold the materials (materials.js); the rest of rows 0..1 stays empty (photo id -1). Row 2
 // is per touch slot (it pairs with the touch uniforms).
 //   row 0  slot k = (x, y, strength, photo id or -1)        uReveal
-//   row 1  slot k = (age (s), rel (s), 0, 0)                  uRevealAge
+//   row 1  slot k = (age (s), rel (s), tilt x, tilt y)        uRevealAge + a phone's tilt (-1..1)
 //   row 2  hand k = (vx, vy, 0, 0) (m/s)                      uTouchV
 //   row 3  link k = (x1, y1, x2, y2)                          uLinkA
 //   row 4  link k = (strength, 0, 0, 0)                       uLinkB
@@ -82,7 +82,7 @@ export function createNetwork({ library, colours, look }) {
 			const hands = [
 				...[...taps].map(([id, t]) => ({ key: `t${id}`, x: t.x, y: t.y, s: 1, pid: -1 })),
 				...phones.flatMap((z) => (z.s > 0 && z.product >= 0
-					? [{ key: `p${z.slot}:${z.product}`, x: z.x, y: z.y, s: z.s, pid: z.product }] : [])),
+					? [{ key: `p${z.slot}:${z.product}`, x: z.x, y: z.y, s: z.s, pid: z.product, tx: z.tx, ty: z.ty }] : [])),
 			];
 			const S = Math.min(cfg.reveal.size, Math.min(wall.x, wall.y) * 0.95);
 			const mats = materials(hands, now, dt, { releaseTime: cfg.reveal.release, size: S }, choose);
@@ -92,7 +92,7 @@ export function createNetwork({ library, colours, look }) {
 			for (let k = 0; k < WIDTH; k++) {
 				const h = mats[k] ?? NO_HAND;
 				set(0, k, [h.x, h.y, h.s, h.pid]);
-				set(1, k, [h.age, h.rel, 0, 0]);
+				set(1, k, [h.age, h.rel, h.tx ?? 0, h.ty ?? 0]);
 				set(2, k, [slots[k].vx, slots[k].vy, 0, 0]); // per touch slot: the wake in sim.wgsl
 			}
 			bridges.forEach((L, k) => {

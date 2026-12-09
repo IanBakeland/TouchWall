@@ -22,6 +22,7 @@ import { MAX_ZONES, ZONE_SLOTS } from '../shared/config.js';
 export const MAX_GROUPS = 25; // must match MAX_GROUPS in shaders/particles.wgsl
 const WIDTH = Math.max(MAX_GROUPS, MAX_ZONES);
 const NO_EVENT = -999;
+const TILT_EASE = 0.12; // s, time constant of the tilt smoothing
 
 // groups = [{ start, count }] from groups.csv, cfg = zones config (config.js),
 // places = where each zone sits on the wall (m): ZONE_SLOTS, or the LED portal's (config.portal)
@@ -52,6 +53,8 @@ export function createZones(groups, cfg, places = ZONE_SLOTS) {
 		pickedAt: 0,
 		x: 0,
 		y: 0,
+		tx: 0,           // the phone's tilt, smoothed: -1..1 left/right and towards/away
+		ty: 0,
 		age: 999,
 	}));
 
@@ -78,6 +81,8 @@ export function createZones(groups, cfg, places = ZONE_SLOTS) {
 			const current = withTestPhone(assigned);
 			// exponential easing: a zone needs about Zone Fade seconds to fade in or out
 			const k = 1 - Math.exp(-dt / Math.max(cfg.fade / 3, 1e-3));
+			// the phone sends its tilt a few times a second: ease over ~0.3 s so it moves smoothly
+			const kt = 1 - Math.exp(-dt / TILT_EASE);
 
 			slots.forEach((sl, i) => {
 				let want = current[i];
@@ -110,6 +115,9 @@ export function createZones(groups, cfg, places = ZONE_SLOTS) {
 					}
 				}
 				sl.s += (target - sl.s) * k;
+				const [tx, ty] = want?.tilt ?? [0, 0];
+				sl.tx += (tx / 100 - sl.tx) * kt;
+				sl.ty += (ty / 100 - sl.ty) * kt;
 				if (sl.s < 1e-3 && target === 0) {
 					sl.s = 0;
 					sl.armed = true;

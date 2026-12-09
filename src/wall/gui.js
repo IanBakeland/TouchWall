@@ -50,6 +50,7 @@ export function createGui({ field, physics, reveal, connect, concepts, touch, zo
 	mat.add(reveal, 'travel', 0.2, 6).name('Travel Time (s)');
 	mat.add(reveal, 'reach', 0, 5).name('Reach Into Web (m)');
 	mat.add(reveal, 'release', 0.5, 15).name('Release Time (s)');
+	mat.add(reveal, 'tilt', 0, 45, 1).name('Phone Tilt (deg)');
 	mat.add(reveal, 'organic', 0, 1).name('Organic Movement');
 	mat.add(reveal, 'density', 0, 1).name('Density Variation');
 	mat.add(reveal, 'hidden', 0, 0.3).name('Hidden Name');

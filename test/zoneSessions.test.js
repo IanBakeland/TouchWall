@@ -50,6 +50,20 @@ test('a quiet phone expires after the timeout, a pinging one stays', () => {
 	assert.equal(zs.ping('a').slot, null);
 });
 
+test('only a phone showing a product can tilt it; a new product starts level', () => {
+	const { zs } = setup();
+	zs.select('a', 0);
+	zs.tilt('a', 50, 50);
+	assert.deepEqual(zs.snapshot()[0].tilt, [0, 0], 'a subcategory has nothing to tilt');
+	zs.product('a', 1);
+	zs.tilt('a', 30, -120);
+	assert.deepEqual(zs.snapshot()[0].tilt, [30, -100]);
+	zs.product('a', 0);
+	assert.deepEqual(zs.snapshot()[0].tilt, [0, 0]);
+	zs.tilt('ghost', 10, 10);
+	assert.equal(zs.snapshot()[1], null, 'an unknown phone gets no zone by tilting');
+});
+
 test('a product sets its own group; invalid input changes nothing or clears', () => {
 	const { zs } = setup();
 	zs.select('a', 0);

@@ -28,13 +28,14 @@
 //   id, prevP, prevV, prevC   as in particles.wgsl
 //   rev   = (shape size (m), lift above hand (0..1 of size), hands at the same time, time)
 //   look  = (point size (px), relief depth (m), trembling (m), camera distance)
-//   form  = (formation time (s), travel time (s), reach (m), unused)
+//   form  = (formation time (s), travel time (s), reach (m), max phone tilt (rad))
 //   org   = (organic movement 0..1, density variation 0..1, hidden name amount, hidden name rhythm (s))
 //   relTime = release time (s)
 //   vol   = (volume shading 0..1.5, volume depth (m), unused, unused)
 //   sim, phys, view, touchA, touchB, zoneData, density: for springStep() (sim.wgsl)
 //   hands = per-frame hand data (network.js): row 0 = (x, y, strength, photo id or -1),
-//           row 1 = (seconds since the material was chosen, seconds since the hand left)
+//           row 1 = (seconds since the material was chosen, seconds since the hand left,
+//                    a phone's tilt x, y (-1..1; touches 0))
 //   cut   = the cut-out photos (photos.js): RGBA premultiplied, v up, layer = photo id
 //   names = the material names (photos.js): white text in .r, v up, layer = photo id
 //   depth = the volume maps (photos.js, photo_depth): R depth, G shade lit from the top
@@ -121,6 +122,8 @@ fn revealStep(
 		matCol *= mix(1.0, 0.8, dm.b * min(vol.x, 1.0));   // flat whites a little lower, so the shading survives the bloom
 		matCol = max(matCol * (1.0 + (dm.g * 2.0 - 1.0) * 1.5 * volS), vec3f(0.0));
 		var home = vec3f(c + (uv - 0.5) * S, (lum - 0.5) * look.y * (1.0 - 0.6 * dm.b) + (dm.r - 0.3) * vol.y);
+		// a phone's product turns with the phone, around its own centre (form.w = max angle)
+		home = vec3f(c, 0.0) + tilted(home - vec3f(c, 0.0), ages.zw * form.w);
 
 		// ===== organic life of the formed material =====
 		// how deep inside the silhouette this spot is: 0 = outline, 1 = core
@@ -317,6 +320,13 @@ const TRIES = 8u;          // attempts to land a particle inside the silhouette
 
 // Random 0..1 per (element, salt): glsl_field of geo_reveal has its own salt constant, so
 // its numbers differ from the web's on purpose.
+// p turned around the vertical axis by a.x (right side away from the viewer) and around the
+// horizontal axis by a.y (top towards the viewer); +z points at the viewer.
+fn tilted(p: vec3f, a: vec2f) -> vec3f {
+	let q = vec3f(p.x * cos(a.x) + p.z * sin(a.x), p.y, p.z * cos(a.x) - p.x * sin(a.x));
+	return vec3f(q.x, q.y * cos(a.y) - q.z * sin(a.y), q.z * cos(a.y) + q.y * sin(a.y));
+}
+
 fn rRnd(i: u32, salt: u32) -> f32 {
 	return f32(hashU((i * 0x9E3779B9u) ^ hashU(salt * 0x85EBCA6Bu + 0x1234567u))) / 4294967295.0;
 }

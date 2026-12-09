@@ -90,7 +90,11 @@ like a hand letting go (*Product Hold* in the panel's *Phone Zones* can set a ti
 instead; 0 = no limit). When all six zones are taken, a new product pick gets the zone that
 has been taken the longest (that phone sees its place expire): the newest visitor goes first. It forms as calmly as a touch: the energy wave of a phone pick only
 stays for a subcategory (*Product Energy*). Touches and phones share 4 material slots; a hand that moves on leaves its material
-behind and forms a new one.
+behind and forms a new one. While the product is open, **tilting the phone turns it a little on the wall**, in 3D around
+its own centre: measured from how the phone was held when the product opened, 30° on the phone is the full
+*Phone Tilt* (panel, *Material Reveal*, default 20°). The phone sends its tilt (`api/tilt`, -100..100) only when it
+changed and at most 4 times a second, because every message is a request to the Worker; the wall smooths it.
+iPhones ask the visitor for permission on their first tap.
 
 The panel (**H**) has the TD controls under *Physics*, *Material Reveal*, *Connect*,
 *Innovation* and *Colour → Bloom*. Where this port differs from the TouchDesigner file,
@@ -542,7 +546,7 @@ npm test             # all tests (node:test)
 | `test/zones.test.js` | With a *Product Hold* time a phone's product lets go after it and a new pick shows again; 0 keeps products; subcategories stay; a product has no energy wave |
 | `test/network.test.js` | The TD hand logic on the CPU: the shader hash, `concepts.csv` / `colors.csv`, a material locked per hand, anchored when the hand moves on and freed after it flowed back, a phone product as a hand, the colour match against `colors.csv`, photo crossfades, bridges growing and fading, innovation words (own name above the material, related words from the edges, touching a word, at most 3 ambient words timed to the clouds), one tap keeping its material 7 s, the photo contrast stretch |
 | `test/bridge.test.js` | Lidar packet decoding; the driver on serialport's mock port (info, whole revolutions, resync after a stray byte, unplug mid-scan); fake ray casting and scenes |
-| `test/hub.test.js`, `zoneSessions.test.js`, `csv.test.js` | Phone server (from ThreeToTouchDesigner); a 7th phone's product pick takes the zone held longest, never one that is only fading out |
+| `test/hub.test.js`, `zoneSessions.test.js`, `csv.test.js` | Phone server (from ThreeToTouchDesigner); a 7th phone's product pick takes the zone held longest, never one that is only fading out; only a phone showing a product can tilt it, clamped to -100..100 |
 
 **Measured** (MacBook, Apple silicon):
 

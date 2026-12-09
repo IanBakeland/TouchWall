@@ -152,11 +152,39 @@ function renderProducts() {
 			const label = document.createElement('div');
 			label.append(text('div', 't', p.title), text('div', 'e', p.exhibitor));
 			b.append(img, label);
-			b.addEventListener('click', () => call('product', { p: p.id }));
+			b.addEventListener('click', () => {
+				startTilt(); // inside the tap: iOS only asks for the tilt from a tap
+				call('product', { p: p.id });
+			});
 			return b;
 		}),
 	);
 }
+
+// While a product is on the wall, tilting the phone turns it a little there (api tilt, -100..100):
+// measured against how the phone was held when the product was picked, sent only when it changed
+// enough and at most 4 times a second. Same as the A@W visitor site (src/state/wall-link.ts).
+const TILT_RANGE = 30; // degrees for the full tilt on the wall
+let tiltBase = null;
+let tiltSent = [0, 0];
+let tiltAt = 0;
+
+function startTilt() {
+	globalThis.DeviceOrientationEvent?.requestPermission?.().catch(() => {});
+	tiltBase = null;
+	tiltSent = [0, 0];
+}
+
+addEventListener('deviceorientation', (e) => {
+	if (state.product < 0 || e.gamma === null || e.beta === null) return;
+	if (!tiltBase) return void (tiltBase = [e.gamma, e.beta]);
+	const scale = (deg) => Math.round(Math.max(-1, Math.min(1, deg / TILT_RANGE)) * 100);
+	const next = [scale(e.gamma - tiltBase[0]), scale(e.beta - tiltBase[1])];
+	if (performance.now() - tiltAt < 250 || next.every((v, i) => Math.abs(v - tiltSent[i]) < 8)) return;
+	tiltSent = next;
+	tiltAt = performance.now();
+	fetch(apiUrl('tilt', { room, sid, x: next[0], y: next[1] }), { cache: 'no-store' }).catch(() => {});
+});
 
 function card(tag, className, id) {
 	const el = document.createElement(tag);

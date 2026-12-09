@@ -235,11 +235,11 @@ const isBlank = (c) => {
 
 // The onCook of script_reveal. Returns update(), which gives per material slot
 // { x, y (where it formed, fixed), s, pid (-1 = none), age (s since chosen), rel (s since the
-// hand left or moved on, 0 = stays) }.
+// hand left or moved on, 0 = stays), tx, ty (a phone's tilt -1..1, kept after it lets go) }.
 // count = material slots (config reveal.hands, at most MAX_TOUCHES: the columns of the hand data)
 export function createMaterials(count) {
 	const slots = Array.from({ length: count }, () => ({
-		pid: -1, x: 0, y: 0, since: 0, rel: -1, hand: null, s: 0, sRel: 0,
+		pid: -1, x: 0, y: 0, since: 0, rel: -1, hand: null, s: 0, sRel: 0, tx: 0, ty: 0,
 	}));
 	const prevS = new Map(); // hand key -> last strength
 	const down = new Map();  // hand key -> rising or holding (not fading)
@@ -278,6 +278,7 @@ export function createMaterials(count) {
 				} else {
 					sl.s = h.s;
 					sl.rel = -1;
+					[sl.tx, sl.ty] = [h.tx ?? 0, h.ty ?? 0]; // a phone's tilt; touches stay level
 				}
 			}
 			if (!sl && down.get(h.key) && !slots.some((o) => o.hand === h.key)) {
@@ -289,7 +290,7 @@ export function createMaterials(count) {
 					const nw = free[0];
 					const inUse = new Set(slots.filter((o) => o.pid >= 0 && o !== nw).map((o) => o.pid));
 					Object.assign(nw, {
-						pid: choose(h.x, h.y, inUse, h), x: h.x, y: h.y, since: now, rel: -1, hand: h.key, s: h.s, sRel: 0,
+						pid: choose(h.x, h.y, inUse, h), x: h.x, y: h.y, since: now, rel: -1, hand: h.key, s: h.s, sRel: 0, tx: 0, ty: 0,
 					});
 				}
 			}
@@ -306,7 +307,7 @@ export function createMaterials(count) {
 		}
 
 		return slots.map((sl) => (sl.pid >= 0
-			? { x: sl.x, y: sl.y, s: sl.s, pid: sl.pid, age: now - sl.since, rel: sl.rel >= 0 ? now - sl.rel : 0 }
+			? { x: sl.x, y: sl.y, s: sl.s, pid: sl.pid, age: now - sl.since, rel: sl.rel >= 0 ? now - sl.rel : 0, tx: sl.tx, ty: sl.ty }
 			: { x: 0, y: 0, s: 0, pid: -1, age: 0, rel: 0 }));
 	};
 }

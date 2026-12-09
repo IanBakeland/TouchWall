@@ -27,9 +27,20 @@ test('a wall gets the zones at once, then only changes', () => {
 	hub.request('ping', params({ sid: 'a' })); // nothing changed
 	hub.tick();
 	assert.equal(events.length, 2);
-	assert.match(events[1], /^event: zones\ndata: \[\{"sid":"a","group":0,"product":-1\}/);
+	assert.match(events[1], /^event: zones\ndata: \[\{"sid":"a","group":0,"product":-1,"tilt":\[0,0\]\}/);
 	remove();
 	assert.equal(hub.wallCount, 0);
+});
+
+test('a tilt reaches the wall; bad numbers are ignored', () => {
+	const hub = createHub(library);
+	const events = [];
+	hub.addWall((text) => events.push(text));
+	hub.request('product', params({ sid: 'a', p: '1' }));
+	assert.equal(hub.request('tilt', params({ sid: 'a', x: '40', y: '-250' }))[0], 200);
+	assert.match(events.at(-1), /"tilt":\[40,-100\]/);
+	hub.request('tilt', params({ sid: 'a', x: '0.5', y: '3' }));
+	assert.match(events.at(-1), /"tilt":\[40,-100\]/);
 });
 
 test('a phone hears whether a wall is listening', () => {

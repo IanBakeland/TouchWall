@@ -61,7 +61,7 @@ export function createReveal({ count, cutTexture, nameTexture, depthTexture, wal
 		update({ r, f, ph, time, dt, camDistance }) {
 			u.rev.value.set(r.size, r.lift, r.hands, time);
 			u.look.value.set(r.pointSize, r.relief, r.tremble, camDistance);
-			u.form.value.set(r.formTime, r.travel, r.reach, 0);
+			u.form.value.set(r.formTime, r.travel, r.reach, r.tilt * Math.PI / 180);
 			u.org.value.set(r.organic, r.density, r.hidden, r.hiddenRhythm);
 			u.relTime.value = r.release;
 			u.vol.value.set(r.volume, r.volumeDepth, 0, 0);

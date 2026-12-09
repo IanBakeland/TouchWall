@@ -8,6 +8,7 @@
 // "sent" from "the wall has it"):
 //   select?sid=&g=    pick subcategory g (0..24), or -1 to clear
 //   product?sid=&p=   form product (photo id) p in this phone's zone
+//   tilt?sid=&x=&y=   how the phone is tilted while its product is open (-100..100 each)
 //   ping?sid=         keep this phone's zone alive
 //   wall              Server-Sent Events for the wall: event "zones" = slot list
 
@@ -56,6 +57,7 @@ export function createHub(library) {
 			let result;
 			if (route === 'select') result = sessions.select(sid, int('g'));
 			else if (route === 'product') result = sessions.product(sid, int('p'));
+			else if (route === 'tilt') result = sessions.tilt(sid, int('x'), int('y'));
 			else if (route === 'ping') result = sessions.ping(sid);
 			else return [404, { error: 'unknown route' }];
 			broadcast(); // written to every connected wall before the phone gets its answer

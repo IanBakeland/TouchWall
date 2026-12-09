@@ -16,13 +16,13 @@
 // photoGroups[p] = group id of photo p; groupCount = number of subcategories.
 // now() returns seconds; tests pass a fake clock.
 export function createZoneSessions({ maxZones, timeout, fade, groupCount, photoGroups, now }) {
-	const sessions = new Map(); // sid -> { group, product, last, slot, since (got its slot) }
+	const sessions = new Map(); // sid -> { group, product, tilt, last, slot, since (got its slot) }
 	const slots = Array.from({ length: maxZones }, () => ({ sid: null, freeAt: 0 }));
 
 	function touch(sid) {
 		let s = sessions.get(sid);
 		if (!s) {
-			s = { group: null, product: -1, last: now(), slot: null };
+			s = { group: null, product: -1, tilt: [0, 0], last: now(), slot: null };
 			sessions.set(sid, s);
 		}
 		s.last = now();
@@ -89,6 +89,7 @@ export function createZoneSessions({ maxZones, timeout, fade, groupCount, photoG
 			const s = touch(sid);
 			s.group = photoGroups[photo];
 			s.product = photo;
+			s.tilt = [0, 0];
 			tick();
 			takeOldest(sid);
 			return info(sid);
@@ -100,6 +101,17 @@ export function createZoneSessions({ maxZones, timeout, fade, groupCount, photoG
 			return { slot: null, group: null, product: -1 };
 		},
 
+		// How the phone is tilted while its product is open: x = left/right, y = towards/away,
+		// whole numbers -100..100 (out of range is clamped). Only for a phone showing a product.
+		tilt(sid, x, y) {
+			const s = sessions.get(sid);
+			if (s && s.product >= 0 && Number.isInteger(x) && Number.isInteger(y)) {
+				touch(sid);
+				s.tilt = [x, y].map((v) => Math.max(-100, Math.min(100, v)));
+			}
+			return info(sid);
+		},
+
 		// Keep this phone's zone alive (the phone page pings every 15 s).
 		ping(sid) {
 			if (sessions.has(sid)) touch(sid);
@@ -108,12 +120,12 @@ export function createZoneSessions({ maxZones, timeout, fade, groupCount, photoG
 
 		tick,
 
-		// What every slot should show now: { sid, group, product } or null. Sent to the wall.
+		// What every slot should show now: { sid, group, product, tilt } or null. Sent to the wall.
 		snapshot() {
 			tick();
 			return slots.map((sl) => {
 				const s = sl.sid !== null ? sessions.get(sl.sid) : null;
-				return s ? { sid: sl.sid, group: s.group, product: s.product } : null;
+				return s ? { sid: sl.sid, group: s.group, product: s.product, tilt: s.tilt } : null;
 			});
 		},
 	};
