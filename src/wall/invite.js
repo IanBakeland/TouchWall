@@ -27,7 +27,7 @@ export function drawInvite(hand, ring) {
 	const s = sh.getContext('2d');
 	s.fillStyle = '#fff';
 	const rr = (x, y, w, h, r = w / 2) => { s.beginPath(); s.roundRect(x, y, w, h, r); s.fill(); };
-	rr(238, 140, 38, 130); // the index finger, straight up
+	rr(238, 136, 38, 134); // the index finger, straight up (top on the dot grid, so its tip reads round)
 	rr(226, 250, 150, 130, 46); // the fist
 	[[278, 216], [312, 224], [345, 238]].forEach(([x, top]) => rr(x, top, 34, 84)); // the curled fingers' knuckles
 	s.save(); s.translate(244, 352); s.rotate(-0.42); rr(-19, -118, 38, 124); s.restore(); // the thumb, along the side
