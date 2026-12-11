@@ -89,8 +89,12 @@ export function createNetwork({ library, colours, look }) {
 			const mats = materials(hands, now, dt, { releaseTime: cfg.reveal.release, size: S }, choose);
 			const bridges = links(dt, mats, cfg.connect);
 			const floating = words.update({ dt, now, time, hands: mats, phones, wall, cfg });
-			// the instruction takes a free word slot (else the last), styled like a material's name
+			// the instruction takes a free word slot (else the last), styled like a material's name;
+			// the other words fade while they pass through the hole, so it stands alone there
 			if (invite?.text > 0) {
+				for (const w of floating) {
+					if (Math.hypot(w.x - invite.x, w.y - invite.y) < invite.r * 1.5) w.alpha *= 1 - invite.text;
+				}
 				const free = floating.findIndex((w) => w.alpha <= 0);
 				floating[free >= 0 ? free : MAX_WORDS - 1] = { x: invite.x, y: invite.y, ang: 0, bend: 0,
 					alpha: invite.text, concept: library.concepts.length, len: 0, own: 1 };

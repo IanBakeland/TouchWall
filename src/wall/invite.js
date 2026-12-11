@@ -10,6 +10,8 @@ const RISE = 0.6;       // seconds for the push to reach full strength (the spri
 const TEXT_DELAY = 0.6; // the words appear once the hole has started to open ...
 const TEXT_IN = 1;      // ... over this many seconds
 const TEXT_OUT = 0.8;   // and fade while it closes
+const BREATH = 2.4;     // seconds per breath: the words dim a little and come back, unlike
+const DIM = 0.3;        // ... the calm material names, so they read as a call
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 
@@ -37,7 +39,8 @@ export function createInvite(cfg) {
 				y: 0,
 				s: age < cfg.inviteHold ? clamp01(age / RISE) : 0,
 				r: cfg.inviteRadius,
-				text: clamp01(Math.min((age - TEXT_DELAY) / TEXT_IN, (cfg.inviteHold + TEXT_OUT - age) / TEXT_OUT)),
+				text: clamp01(Math.min((age - TEXT_DELAY) / TEXT_IN, (cfg.inviteHold + TEXT_OUT - age) / TEXT_OUT))
+					* (1 - DIM * (0.5 - 0.5 * Math.cos((2 * Math.PI * Math.max(0, age - TEXT_DELAY - TEXT_IN)) / BREATH))),
 			};
 		},
 		// leaving the live stage: drop it; someone already standing there counts as arriving

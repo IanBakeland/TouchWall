@@ -41,7 +41,8 @@ export async function createEngine({ renderer, count, zoneSlots }) {
 	// concept_lib: the same names in lower case, for the floating words (words.wgsl), plus
 	// one layer after them: the call to touch's instruction (network.js)
 	const wordTexts = concepts.map((c) => c.name.trim().toLowerCase());
-	wordTexts[concepts.length] = touchConfig.inviteText;
+	// set apart from the material names: regular and spaced out (they are bold and tight), small enough to sit inside the hole
+	wordTexts[concepts.length] = { text: touchConfig.inviteText, size: 30, tracking: 0.08 };
 	const conceptTexture = createTextTexture(wordTexts);
 
 	const wallCam = createWallCamera();

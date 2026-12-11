@@ -119,7 +119,9 @@ People walking past do not know the wall reacts to touch, so the wall asks them.
 with an ultrasonic distance sensor** stands by the wall, facing the room, plugged into the wall
 computer by USB. When someone **arrives** (closer than 150 cm, or the ESP32's own
 `PRESENCE:1`), the web in front of the sensor **tears open** into a ragged hole for **5 s**, and
-**"put your hand on the screen"** appears inside it, drawn like the innovation words. Then the
+**"put your hand on the screen"** appears inside it: drawn like the innovation words, but set
+apart from them (regular and spaced out where they are bold and tight, slowly breathing where they
+only drift, and the other words fade while they pass through the hole). Then the
 hole closes again at the particles' own speed. It comes once per arrival; a real touch closes it
 at once. Without a sensor (unplugged, or the mouse demo) there is no prompt.
 

@@ -127,10 +127,11 @@ test('the call to touch opens the web for someone who arrives, once, and a touch
 		return p;
 	};
 	assert.equal(step(3, false), null, 'nobody near: nothing');
-	const open = step(2, true);
-	assert.deepEqual([open.x, open.y, open.s, open.r, open.text], [-1.5, 0, 1, 0.8, 1],
-		'in front of the sensor (a quarter across), fully open, the words in');
-	const closing = step(3.2, true);
+	const open = step(1.6, true);
+	assert.deepEqual([open.x, open.y, open.s, open.r], [-1.5, 0, 1, 0.8], 'in front of the sensor (a quarter across), fully open');
+	assert.ok(open.text > 0.99, `the words in, got ${open.text}`);
+	assert.ok(step(1.2, true).text < 0.75, 'then they breathe: dimmer half a breath later');
+	const closing = step(2.4, true);
 	assert.equal(closing.s, 0, 'after 5 s the push stops: the springs close the hole');
 	assert.ok(closing.text > 0 && closing.text < 1, `the words fade meanwhile, got ${closing.text}`);
 	assert.equal(step(1, true), null, 'then it is over');

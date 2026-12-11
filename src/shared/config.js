@@ -129,7 +129,7 @@ export const touch = {
 	inviteNear: 150,       // (web only)     near = the ESP32 distance sensor reads closer than this (cm)
 	inviteHold: 5,         // (web only)     seconds the web stays open for someone who arrives (invite.js)
 	inviteX: 0.5,          // (web only)     where the sensor hangs and the web opens: 0 = left, 1 = right
-	inviteRadius: 0.8,     // (web only)     radius of the opening (m)
+	inviteRadius: 1.0,     // (web only)     radius of the opening (m)
 	inviteText: 'put your hand on the screen', // (web only) the instruction inside it, read at start
 };
 
