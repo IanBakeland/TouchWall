@@ -50,6 +50,8 @@ export function createGui({
 	mat.add(reveal, 'pointSize', 0.5, 6).name('Point Size (px)');
 	mat.add(reveal, 'formTime', 0.5, 15).name('Formation Time (s)');
 	mat.add(reveal, 'tapHold', 0, 30, 0.5).name('Stay After Touch (s)');
+	mat.add(reveal, 'gap', 0, 2, 0.05).name('Min Gap (x size)');
+	mat.add(reveal, 'takeOver', 0, 7, 0.5).name('Take Over Last (s)');
 	mat.add(reveal, 'travel', 0.2, 6).name('Travel Time (s)');
 	mat.add(reveal, 'reach', 0, 5).name('Reach Into Web (m)');
 	mat.add(reveal, 'release', 0.5, 15).name('Release Time (s)');

@@ -42,7 +42,10 @@ export function createNetwork({ library, colours, look }) {
 	const materials = createMaterials(Math.min(revealConfig.hands, MAX_TOUCHES));
 	// One touch is enough: every touch is a "tap" that stays tapHold seconds after the hand
 	// left, at the spot where it was. A tap per touch, not per slot: a slot freed by a lifted
-	// hand can carry a new touch elsewhere while the old material still stands.
+	// hand can carry a new touch elsewhere while the old material still stands. A touch too
+	// close to another tap (reveal.gap) starts none, so two materials and their names never
+	// overlap, until that tap has less than reveal.takeOver seconds left; a hand that stays
+	// keeps trying, so it then gets its own material.
 	const taps = new Map(); // tap id -> { x, y, until }
 	const slotTap = new Array(MAX_TOUCHES).fill(-1);
 	const prevS = new Array(MAX_TOUCHES).fill(0);
@@ -66,11 +69,14 @@ export function createNetwork({ library, colours, look }) {
 				if (cid >= 0) return words.bestMaterial(cid, inUse);
 				return matchPid(x, y, inUse, { field: cfg.field, wall, time, library, look, colours });
 			};
+			const S = Math.min(cfg.reveal.size, Math.min(wall.x, wall.y) * 0.95);
+			const crowded = (sl) => [...taps.values()].some((t) => t.until - now > cfg.reveal.takeOver
+				&& Math.hypot(t.x - sl.x, t.y - sl.y) < S * cfg.reveal.gap);
 			// every tap and every phone product is a hand
 			slots.forEach((sl, i) => {
 				if (sl.s > 0 && prevS[i] <= 0) slotTap[i] = -1;   // a new touch: a new tap
 				const holding = sl.s > 0 && sl.s >= prevS[i];      // fading out = the hand left
-				if (holding) {
+				if (holding && (taps.has(slotTap[i]) || !crowded(sl))) {
 					if (!taps.has(slotTap[i])) slotTap[i] = nextTap++;
 					// The tap stays where the finger first landed: a swipe only moves the particles
 					// (the wake, row 2), it never forms new materials along its way.
@@ -85,7 +91,6 @@ export function createNetwork({ library, colours, look }) {
 				...phones.flatMap((z) => (z.s > 0 && z.product >= 0
 					? [{ key: `p${z.slot}:${z.product}`, x: z.x, y: z.y, s: z.s, pid: z.product, tx: z.tx, ty: z.ty }] : [])),
 			];
-			const S = Math.min(cfg.reveal.size, Math.min(wall.x, wall.y) * 0.95);
 			const mats = materials(hands, now, dt, { releaseTime: cfg.reveal.release, size: S }, choose);
 			const bridges = links(dt, mats, cfg.connect);
 			const floating = words.update({ dt, now, time, hands: mats, phones, wall, cfg });

@@ -233,6 +233,31 @@ test('one tap is enough: the material stays tapHold seconds after the hand left'
 	assert.equal(h.s, 0, 'then it lets go and flows back');
 });
 
+test('a touch too close to another material forms none, until that one has its last seconds', () => {
+	const network = createNetwork({ library: { ...library, concepts }, colours });
+	const netCfg = { field, reveal: { ...revealCfg, tapHold: 7, gap: 1, takeOver: 2 }, connect,
+		concepts: { ...conceptCfg, on: false } };
+	const touch = (x, s) => ({ x, y: 0, s, vx: 0, vy: 0 });
+	const off = touch(0, 0);
+	const shown = () => {
+		const d = network.texture.image.data; // row 0: (x, y, strength, photo id) per material slot
+		return Array.from({ length: revealCfg.hands }, (_, k) => ({ x: d[k * 4], pid: d[k * 4 + 3] }))
+			.filter((m) => m.pid >= 0).map((m) => m.x).sort((a, b) => a - b);
+	};
+	const step = (now, slots) => network.update({ dt: 0.1, now, time: 100,
+		slots: [...slots, ...Array(8 - slots.length).fill(off)], phones: [], wall, cfg: netCfg });
+	step(0, [touch(1, 1)]);                         // A taps at x = 1 and lifts: it stays until 7.1 s
+	step(0.1, [touch(1, 0.5)]);
+	step(0.2, [off, touch(1.5, 1)]);                // B lands 0.5 m from it and stays
+	assert.deepEqual(shown(), [1], 'B too close: only A');
+	step(0.3, [off, touch(1.5, 1), touch(-2, 1)]);  // C far away
+	assert.deepEqual(shown(), [-2, 1], 'C far enough: its own material');
+	for (let t = 0.4; t < 5; t += 0.1) step(t, [off, touch(1.5, 1), touch(-2, 1)]);
+	assert.deepEqual(shown(), [-2, 1], 'B still waits while A has more than 2 s');
+	for (let t = 5; t < 5.3; t += 0.1) step(t, [off, touch(1.5, 1), touch(-2, 1)]);
+	assert.deepEqual(shown(), [-2, 1, 1.5], 'in A\'s last 2 s B gets its own');
+});
+
 test('a swipe moves the particles but forms no new materials: only the first touch shows one', () => {
 	const network = createNetwork({ library: { ...library, concepts }, colours });
 	const netCfg = { field, reveal: revealCfg, connect, concepts: { ...conceptCfg, on: false } };

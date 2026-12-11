@@ -60,7 +60,8 @@ Phones ──► visitor site (or phone.html) ──► phone server (local Vite
    the web and form the cut-out product; its name fades in above it and related innovation
    words glide in from the edges; two hands close together are joined by a bright bridge of particles. One tap
    is enough: the material stays 7 s after the hand lifts (*Stay After Touch*), then
-   everything flows back into the web.
+   everything flows back into the web. A touch right next to someone else's material forms no
+   second one on top of it (*Min Gap*) until that one has 2 s left (*Take Over Last*).
 
 The LiDAR side only ever hands over `[{ id, x, y }]` in 0..1. It never touches Three.js, and
 the particle wall never sees lidar millimetres. Either side can be tested or replaced on
@@ -559,7 +560,7 @@ npm test             # all tests (node:test)
 | `test/pipeline.test.js` | **The fake wall's whole visitor script**, 480 revolutions, through the real pipeline |
 | `test/touch.test.js` | Touch slots: fades, matching, multi-touch, LiDAR coordinates → wall metres, release, hand velocity; the call to touch opens for someone who arrives, once, in front of the sensor, and a touch closes it |
 | `test/zones.test.js` | With a *Product Hold* time a phone's product lets go after it and a new pick shows again; 0 keeps products; subcategories stay; a product has no energy wave |
-| `test/network.test.js` | The TD hand logic on the CPU: the shader hash, `concepts.csv` / `colors.csv`, a material locked per hand, anchored when the hand moves on and freed after it flowed back, a phone product as a hand, the colour match against `colors.csv`, photo crossfades, bridges growing and fading, innovation words (own name above the material, related words from the edges, touching a word, at most 3 ambient words timed to the clouds), one tap keeping its material 7 s, the photo contrast stretch |
+| `test/network.test.js` | The TD hand logic on the CPU: the shader hash, `concepts.csv` / `colors.csv`, a material locked per hand, anchored when the hand moves on and freed after it flowed back, a phone product as a hand, the colour match against `colors.csv`, photo crossfades, bridges growing and fading, innovation words (own name above the material, related words from the edges, touching a word, at most 3 ambient words timed to the clouds), one tap keeping its material 7 s, no material too close to another until its last 2 s, the photo contrast stretch |
 | `test/bridge.test.js` | Lidar packet decoding; the driver on serialport's mock port (info, whole revolutions, resync after a stray byte, unplug mid-scan); the ESP32 lines (distance, button, boot log) and its driver (split lines, unplug); fake ray casting, scenes and visitor |
 | `test/hub.test.js`, `zoneSessions.test.js`, `csv.test.js` | Phone server (from ThreeToTouchDesigner); a 7th phone's product pick takes the zone held longest, never one that is only fading out; only a phone showing a product can tilt it, clamped to -100..100 |
 

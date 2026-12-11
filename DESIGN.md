@@ -156,6 +156,7 @@ feel:
 | Fast swipe | The formation trails behind and catches up | The tracker keeps the touch up to 8 m/s |
 | Hand briefly hidden (another hand in front) | Nothing changes for 0.2 s | Dropout hold in the tracker |
 | Hand lifts | The web formation dissolves over 2.5 s (`release`); the material and its words stay 7 s (`reveal.tapHold`), then flow back into the web | One tap is enough: nobody has to keep a hand on the wall |
+| Touch close to someone else's material | The web reacts, but no second material forms until the first has 2 s left (`reveal.gap`, `reveal.takeOver`) | Materials and their names never overlap |
 | Several people | One formation each, up to 8; a new touch takes the weakest slot, so a newcomer always gets a response | TD slot logic |
 | Leaning on the wall | Nothing | Blobs wider than 35 cm are ignored |
 | Touch outside the projected image | Nothing | The calibrated zone filters it |
@@ -260,6 +261,10 @@ differences; add to this list when you add one.
 - One tap is enough: a touch keeps its material (and words) for 7 s after the hand left
   (`reveal.tapHold`, *Stay After Touch*), at the spot of the touch. In TD the material
   starts flowing back as soon as the hand leaves.
+- No overlapping materials: a touch closer than one material size (`reveal.gap`, *Min Gap*)
+  to another touch's material forms none, so the two images and their names never lie on
+  top of each other. Only in that material's last 2 s (`reveal.takeOver`, *Take Over Last*)
+  does a hand that is still there get its own. Its particles still react as usual.
 - Photo contrast in the web: each photo's product tones are stretched to the full range on
   load (`field.photoContrast`, 2nd..98th percentile, at most 3x, the white studio background
   ignored), and the photo's background is dimmed next to the product using the cut-out's

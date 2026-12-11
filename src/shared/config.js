@@ -81,6 +81,9 @@ export const reveal = {
 	release: 4.5,          // Revealrelease  release time (s)
 	tapHold: 7,            // (not in TD)    one touch is enough: the material stays this long
 	                       // after the hand left (s), then flows back; 0 = only while touched
+	gap: 1,                // (not in TD)    a touch closer than this (x size) to another touch's material forms
+	                       // none, so materials and their names never overlap ...
+	takeOver: 2,           // (not in TD)    ... unless that one has less than this many seconds left (s)
 	tilt: 20,              // (not in TD)    a phone's product tilts with the phone, at most this far (degrees)
 	organic: 0.1,          // Revealorganic  organic movement
 	density: 0.05,         // Revealdensity  density variation
