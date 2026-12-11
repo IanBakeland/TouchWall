@@ -6,62 +6,71 @@
 //   GET /lidar/scan          Server-Sent Events, one message per revolution (~10 Hz):
 //                            {"a": [deg, ...], "d": [mm, ...], "port": ..., "fw": ...}
 //                            or {"error": "..."} while the lidar is missing; it retries every 2 s
+//   GET /lidar/distance      Server-Sent Events, one message per reading of the ESP32's
+//                            distance sensor (bridge/distance.js): {"cm": 123.4, "port": ...}
+//                            or {"error": "..."}. Under /lidar/ too, so a remote bridge's
+//                            proxy carries it.
 //   GET /lidar/calibration   the saved wall calibration (JSON), {} if there is none
 //   PUT /lidar/calibration   save it to bridge/calibration.json
 //
-// The bridge only reads the sensor. Background learning, touch detection and calibration
-// maths run in the page (src/lidar/), where they can be tuned live and unit-tested.
+// The bridge only reads the sensors. Background learning, touch detection, calibration maths
+// and the "someone is near" threshold run in the page (src/lidar/), where they can be tuned
+// live and unit-tested.
 //
 // On its own (e.g. on another computer, then LIDAR=http://that-computer:8010 on the wall):
-//   node bridge/server.js [--fake] [--device /dev/cu.usbserial-110] [--port 8010] [--host 127.0.0.1]
+//   node bridge/server.js [--fake] [--device /dev/cu.usbserial-110] [--sensor off|/dev/cu.…]
+//                         [--port 8010] [--host 127.0.0.1]
 
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { fakeScan, roomRays } from './fake.js';
+import { findSensorPort, openSensor } from './distance.js';
+import { fakeDistance, fakeScan, roomRays } from './fake.js';
 import { findPort, openLidar } from './lidar.js';
 
 const CALIBRATION = fileURLToPath(new URL('calibration.json', import.meta.url));   // default place
 const MAX_CALIBRATION_BYTES = 4096; // a calibration is ~300 bytes; anything bigger is not one
-const RETRY_MS = 2000;              // wait before looking for the lidar again
+const RETRY_MS = 2000;              // wait before looking for a sensor again
 const KEEPALIVE_MS = 5000;          // SSE comment that keeps an idle stream (and any proxy) open
 const FAKE_MS = 100;                // the fake lidar turns at 10 Hz, like the C1
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const round2 = (x) => Math.round(x * 100) / 100;
 
-// device: serial port path, empty = auto-detect. fake: simulated wall, no hardware.
+// device: the lidar's serial port, empty = auto-detect. sensor: the ESP32's, empty =
+// auto-detect, 'off' = none. fake: simulated wall and visitor, no hardware.
 // calibration: where the wall calibration is saved (the Electron app keeps it in its user folder).
-export function createBridge({ device = '', fake = false, calibration = CALIBRATION } = {}) {
-	const pages = new Set(); // open /lidar/scan responses
-	let latest = '';         // last message, sent at once to a page that connects
+export function createBridge({ device = '', sensor = '', fake = false, calibration = CALIBRATION } = {}) {
+	const scans = createStream();
+	const distances = createStream();
 	let stopped = false;
 	let lidar = null;
+	let esp = null;
 
-	// JSON is encoded once per revolution, not once per page. A page that cannot keep up
-	// (hung tab) skips revolutions instead of filling this process's memory.
-	function publish(msg) {
-		latest = `data: ${JSON.stringify(msg)}\n\n`;
-		for (const res of pages) if (!res.writableNeedDrain) res.write(latest);
+	// The ESP32's port, '' if there is none. A failing port search counts as "not found": the
+	// loops must keep running.
+	async function sensorPort() {
+		if (sensor === 'off') return '';
+		return sensor || (await findSensorPort().catch(() => null)) || '';
 	}
 
 	// Keep reading; on any error (unplugged, no answer) report it and retry, so replugging just works.
 	async function readLidar() {
 		while (!stopped) {
-			// a failing port search counts as "not found": the loop must keep running
-			const path = device || (await findPort().catch(() => null));
-			if (!path) publish({ error: 'no lidar found: plug it in with the USB-A cable' });
+			const path = device || (await findPort(await sensorPort()).catch(() => null));
+			if (!path) scans.publish({ error: 'no lidar found: plug it in with the USB-A cable' });
 			else {
 				try {
 					lidar = await openLidar(path);
 					if (stopped) break;
 					const { firmware } = await lidar.info();
 					// Two compact parallel arrays keep the 10 Hz JSON small (~6 kB per revolution).
-					await lidar.scan((a, d) => publish({ a: a.map(round2), d: d.map(Math.round), port: path, fw: firmware }));
+					await lidar.scan((a, d) =>
+						scans.publish({ a: a.map(round2), d: d.map(Math.round), port: path, fw: firmware }));
 				} catch (err) {
-					if (!stopped) publish({ error: `${path}: ${err.message}` });
+					if (!stopped) scans.publish({ error: `${path}: ${err.message}` });
 				} finally {
 					lidar?.close();
 					lidar = null;
@@ -71,18 +80,43 @@ export function createBridge({ device = '', fake = false, calibration = CALIBRAT
 		}
 	}
 
+	// The same for the distance sensor, on its own loop: either one can be missing.
+	async function readSensor() {
+		while (!stopped) {
+			const path = await sensorPort();
+			if (!path) distances.publish({ error: 'no distance sensor found: plug in the ESP32' });
+			else {
+				try {
+					esp = await openSensor(path);
+					if (stopped) break;
+					await esp.read((cm) => distances.publish({ cm, port: path }));
+				} catch (err) {
+					if (!stopped) distances.publish({ error: `${path}: ${err.message}` });
+				} finally {
+					esp?.close();
+					esp = null;
+				}
+			}
+			await sleep(RETRY_MS);
+		}
+	}
+
 	const timers = [setInterval(() => {
-		for (const res of pages) res.write(': keepalive\n\n');
+		scans.keepalive();
+		distances.keepalive();
 	}, KEEPALIVE_MS)];
 	if (fake) {
 		const rays = roomRays();
 		const angles = rays.map((r) => round2(r.angle));
 		const t0 = performance.now();
 		timers.push(setInterval(() => {
-			publish({ a: angles, d: fakeScan(rays, (performance.now() - t0) / 1000), port: 'fake', fw: '-' });
+			const t = (performance.now() - t0) / 1000;
+			scans.publish({ a: angles, d: fakeScan(rays, t), port: 'fake', fw: '-' });
+			distances.publish({ cm: fakeDistance(t), port: 'fake' });
 		}, FAKE_MS));
 	} else {
 		readLidar();
+		if (sensor !== 'off') readSensor();
 	}
 	for (const t of timers) t.unref(); // never keep Node alive just for these
 
@@ -110,13 +144,8 @@ export function createBridge({ device = '', fake = false, calibration = CALIBRAT
 		// Connect-style middleware: answers /lidar/*, passes everything else on.
 		handle(req, res, next) {
 			const path = req.url.split('?')[0];
-			if (path === '/lidar/scan' && req.method === 'GET') {
-				res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
-				if (latest) res.write(latest);
-				pages.add(res);
-				req.on('close', () => pages.delete(res));
-				return;
-			}
+			if (path === '/lidar/scan' && req.method === 'GET') return scans.open(req, res);
+			if (path === '/lidar/distance' && req.method === 'GET') return distances.open(req, res);
 			if (path === '/lidar/calibration' && req.method === 'GET') {
 				readFile(calibration)
 					.then((body) => reply(res, 200, body))
@@ -131,11 +160,39 @@ export function createBridge({ device = '', fake = false, calibration = CALIBRAT
 			next();
 		},
 
-		// Release the serial port and close the streams (the pages reconnect to the next bridge).
+		// Release the serial ports and close the streams (the pages reconnect to the next bridge).
 		stop() {
 			stopped = true;
 			timers.forEach(clearInterval);
 			lidar?.close();
+			esp?.close();
+			scans.end();
+			distances.end();
+		},
+	};
+}
+
+// One Server-Sent Events stream. The last message goes at once to a page that connects.
+function createStream() {
+	const pages = new Set(); // open responses
+	let latest = '';
+	return {
+		// JSON is encoded once per message, not once per page. A page that cannot keep up
+		// (hung tab) skips messages instead of filling this process's memory.
+		publish(msg) {
+			latest = `data: ${JSON.stringify(msg)}\n\n`;
+			for (const res of pages) if (!res.writableNeedDrain) res.write(latest);
+		},
+		open(req, res) {
+			res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
+			if (latest) res.write(latest);
+			pages.add(res);
+			req.on('close', () => pages.delete(res));
+		},
+		keepalive() {
+			for (const res of pages) res.write(': keepalive\n\n');
+		},
+		end() {
 			for (const res of pages) res.end();
 			pages.clear();
 		},
@@ -154,6 +211,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
 			port: { type: 'string', default: '8010' },
 			host: { type: 'string', default: '127.0.0.1' }, // this computer only
 			device: { type: 'string', default: '' },
+			sensor: { type: 'string', default: '' },
 			fake: { type: 'boolean', default: false },
 		},
 	});

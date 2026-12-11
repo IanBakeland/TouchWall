@@ -38,14 +38,19 @@ export function parseNode(b, i = 0) {
 
 // Match the usual USB-serial adapter names on macOS (cu.*) and Linux (ttyUSB*). Windows has no
 // /dev: there serialport lists the COM ports, and the lidar is the one with the Silicon Labs
-// CP2102N chip (USB vendor id 10C4).
-export async function findPort() {
+// CP2102N chip (USB vendor id 10C4). `exclude`: the distance sensor's port, which can have
+// the same kind of name (an ESP32 with a CH340 is a cu.usbserial too).
+export async function findPort(exclude = '') {
 	if (process.platform === 'win32') {
 		const { SerialPort } = await import('serialport');
-		return (await SerialPort.list()).find((p) => /^10c4$/i.test(p.vendorId ?? ''))?.path ?? null;
+		const ports = await SerialPort.list();
+		return ports.find((p) => /^10c4$/i.test(p.vendorId ?? '') && p.path !== exclude)?.path ?? null;
 	}
-	const names = readdirSync('/dev').filter((n) => /^(cu\.usbserial|cu\.SLAB_USBtoUART|ttyUSB)/.test(n));
-	return names.length ? `/dev/${names.sort()[0]}` : null;
+	const paths = readdirSync('/dev')
+		.filter((n) => /^(cu\.usbserial|cu\.SLAB_USBtoUART|ttyUSB)/.test(n))
+		.map((n) => `/dev/${n}`)
+		.filter((p) => p !== exclude);
+	return paths.sort()[0] ?? null;
 }
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

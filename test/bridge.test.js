@@ -1,5 +1,5 @@
-// The bridge: decoding the lidar's 5-byte scan nodes, the driver on a mock serial port, and
-// the fake wall's ray casting and scripted visitors.
+// The bridge: decoding the lidar's 5-byte scan nodes, the drivers (lidar, ESP32 distance
+// sensor) on a mock serial port, and the fake wall's ray casting and scripted visitors.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import { SerialPortMock } from 'serialport';
 
 import { openLidar, parseNode } from '../bridge/lidar.js';
-import { cast, FAKE_CORNERS, fakeScene, HAND } from '../bridge/fake.js';
+import { openSensor, parseDistance } from '../bridge/distance.js';
+import { cast, FAKE_CORNERS, fakeDistance, fakeScene, HAND } from '../bridge/fake.js';
 
 const node = (start, quality, angle, dist) => {
 	const q6 = Math.round(angle * 64);
@@ -72,6 +73,47 @@ test('unplugging the lidar mid-scan rejects the scan, so the bridge can report i
 	SerialPortMock.binding.reset();
 });
 
+test('ESP32 lines: distances in cm, anything else is not a reading', () => {
+	assert.equal(parseDistance('123.45\r'), 123.45, 'Serial.println ends with \\r\\n');
+	assert.equal(parseDistance('0.00'), 0, 'no echo');
+	assert.equal(parseDistance('BUTTON'), null);
+	assert.equal(parseDistance('rst:0x1 (POWERON),boot:0x8'), null, 'the boot log');
+	assert.equal(parseDistance('0x1'), null);
+	assert.equal(parseDistance('-5'), null);
+	assert.equal(parseDistance('99999'), null, 'out of any sensor range: garbled');
+});
+
+// An ESP32 on serialport's mock port; `last` is the open one, to send its lines.
+class MockEsp extends SerialPortMock {
+	constructor(opts) {
+		super(opts);
+		MockEsp.last = this;
+	}
+}
+
+test('the sensor driver passes readings on, also a line split over two chunks', async () => {
+	SerialPortMock.binding.createPort('/dev/cu.usbmodem-mock');
+	const sensor = await openSensor('/dev/cu.usbmodem-mock', MockEsp);
+	const seen = [];
+	const reading = sensor.read((cm) => {
+		seen.push(cm);
+		if (seen.length === 2) sensor.close();
+	});
+	for (const chunk of ['48.', '20\r\nBUTTON\r\n', '151.00\r\n']) MockEsp.last.port.emitData(chunk);
+	await assert.rejects(reading, /closed/);
+	assert.deepEqual(seen, [48.2, 151]);
+	SerialPortMock.binding.reset();
+});
+
+test('unplugging the ESP32 rejects the read, so the bridge can report it and retry', async () => {
+	SerialPortMock.binding.createPort('/dev/cu.usbmodem-mock');
+	const sensor = await openSensor('/dev/cu.usbmodem-mock', MockEsp);
+	const reading = sensor.read(() => {});
+	MockEsp.last.close();
+	await assert.rejects(reading, /disconnected/);
+	SerialPortMock.binding.reset();
+});
+
 test('fake wall: rays stop at the front of a hand, and the script runs its phases', () => {
 	// straight down (s=0, c=1) onto a hand 1 m below: the ray stops at its front edge
 	assert.equal(cast(0, 1, 3000, [[0, 1000, 50]]), 950);
@@ -82,4 +124,8 @@ test('fake wall: rays stop at the front of a hand, and the script runs its phase
 	assert.deepEqual(fakeScene(17.6), []);
 	assert.ok(fakeScene(25.05).length === 3 && fakeScene(25.25).length === 2, 'the third hand drops out now and then');
 	assert.ok(fakeScene(36)[0][2] > 200, 'the leaning person is one wide blob');
+	assert.equal(fakeDistance(0.1), 0, 'nobody in front of the sensor at the start');
+	assert.equal(fakeDistance(1), 190, 'a visitor walking up');
+	assert.equal(fakeDistance(30), 80, 'and staying');
+	assert.equal(fakeDistance(45), 0, 'gone for the last seconds of the loop');
 });

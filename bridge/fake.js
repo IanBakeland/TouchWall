@@ -57,6 +57,15 @@ export function fakeScene(t) {
 	return [[2800 * Math.sin(t * 2.5), 1500, HAND]];
 }
 
+// The ESP32 distance sensor by the fake wall, in cm (bridge/distance.js): a visitor walks up
+// from 3 m in the first two seconds of the loop, stays while the hands play, and leaves for
+// the last 4 s, when the sensor gets no echo (0).
+export function fakeDistance(t) {
+	const p = t % LOOP;
+	if (p < 0.2 || p >= 44) return 0;
+	return Math.max(80, Math.round(300 - 110 * p));
+}
+
 // Distance along one ray to the nearest thing: the room, or the front of a disc.
 export function cast(s, c, wall, discs) {
 	let r = wall;

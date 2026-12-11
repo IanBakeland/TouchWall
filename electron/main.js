@@ -63,11 +63,12 @@ function log(level, msg, meta) {
 // room        the fixed room code of a printed QR code; empty = the page makes one and keeps it.
 //             Never in the build: the release is public (README, Phones online).
 // lidar       wall only: "" auto-detect, "fake", "off", or a serial port (/dev/cu.usbserial-…, COM3)
+// sensor      wall only, the ESP32 distance sensor: "" auto-detect, "off", or a serial port
 // input       wall only: "lidar" or "mouse"
 // fullscreen  start full screen (F toggles it)
 const SETTINGS_FILE = join(app.getPath('userData'), 'settings.json');
 const DEFAULTS = MODE === 'wall'
-	? { room: '', lidar: '', input: 'lidar', fullscreen: true }
+	? { room: '', lidar: '', sensor: '', input: 'lidar', fullscreen: true }
 	: { room: '', fullscreen: true };
 function readSettings() {
 	let saved = {};
@@ -112,6 +113,7 @@ async function startServer() {
 		bridge = createBridge({
 			fake: settings.lidar === 'fake',
 			device: settings.lidar === 'fake' ? '' : settings.lidar,
+			sensor: settings.sensor,
 			calibration: join(app.getPath('userData'), 'calibration.json'),
 		});
 		app.on('before-quit', bridge.stop);
