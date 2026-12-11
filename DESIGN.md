@@ -228,7 +228,7 @@ differences; add to this list when you add one.
   keep TouchWall's own zone system (§6). Its *forced photo id* idea is kept: a product picked
   on a phone is a hand at its zone that forms exactly that product (see *Added*).
 - The presence / call-to-action text (`glsl_cta`, the "caught" text). TouchWall has its own
-  call to touch (the dot hand, README §1).
+  call to touch ("touch the wall" for someone near the distance sensor, README §1).
 - `glsl_labels` (opacity 0 in the TD file) and the label branches of the particle shaders.
 - `geo_connect`: it is not rendered in the TD file, so the link age, energy and photo ids it
   needs are not computed. The bridges themselves are drawn by the web, as in TD.
@@ -277,5 +277,5 @@ differences; add to this list when you add one.
   springs that overshoot and swirl) is off for products (`zones.productEnergy` 0, *Product
   Energy* in the panel; 1 = TD's burst). A subcategory pick keeps TD's wave.
 
-- The call to touch (dot hand) is not a hand for the TD logic: it pulls the web a little but gets no
+- The call to touch ("touch the wall") is not a hand for the TD logic: it pulls the web a little but gets no
   material, no words and no bridges.

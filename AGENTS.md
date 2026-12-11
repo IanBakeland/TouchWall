@@ -31,6 +31,8 @@ RPLIDAR C1 ─USB─► bridge/lidar.js ─► bridge/server.js (inside the Vite
       src/wall/compositor.js  grade → words (shaders/words.wgsl) → material over words → halo
                               → bloom; density image for the physics
   src/ops/ops.js          operator screens on a 2D canvas, reads lidar state only
+ESP32 distance sensor ─USB─► bridge/distance.js ─► bridge/server.js ─SSE /lidar/distance─►
+  src/lidar/presence.js   near: true / false → src/wall/invite.js ("touch the wall") → touch.setInvite()
 Phones → AAW_QR_Site (online) or phone.html (local) → server/hub.js (local Vite plugin, or worker/index.js online) → zones.js
 ```
 
@@ -48,14 +50,16 @@ particle canvas). `main.js` passes it to `touch.setLidar()` while the stage is `
 | Path | Responsibility |
 |---|---|
 | `bridge/lidar.js` | RPLIDAR C1 serial protocol on `serialport` (loaded lazily). Port of TouchLidarTest's Python driver. |
-| `bridge/server.js` | `GET /lidar/scan` (SSE), `GET/PUT /lidar/calibration` (`bridge/calibration.json`); `createBridge()` middleware, or standalone with `node bridge/server.js` |
-| `bridge/fake.js` | The `--fake` wall: `fakeScene`, `fakeScan`, `roomRays` |
+| `bridge/server.js` | `GET /lidar/scan` and `/lidar/distance` (SSE), `GET/PUT /lidar/calibration` (`bridge/calibration.json`); `createBridge()` middleware, or standalone with `node bridge/server.js` |
+| `bridge/distance.js` | The ESP32 distance sensor: one line per reading (cm) at 115200 baud, `serialport` loaded lazily. Found as the USB serial port that is not the lidar's CP2102N; `findPort()` skips it. |
+| `bridge/fake.js` | The `--fake` wall: `fakeScene`, `fakeScan`, `roomRays`, `fakeDistance` |
 | `server/lidarBridge.js` | Vite plugin: mounts the bridge, or proxies `/lidar` to a remote one (`LIDAR` env var) |
 | `server/phoneServer.js`, `hub.js`, `zoneSessions.js` | Local phone server (shared with the Worker) |
 | `src/lidar/detect.js` | Pure: geometry, background learning + healing, clustering, homography, calibrate, calibrator. Tuning in `DEFAULTS`. |
 | `src/lidar/tracker.js` | Pure: confirmation, dropout hold, ids. Tuning in `TRACKER_DEFAULTS`. |
 | `src/lidar/pipeline.js` | Pure: one revolution in, touches out |
 | `src/lidar/lidar.js` | Browser: EventSource, reconnect, watchdog, settings load/save |
+| `src/lidar/presence.js` | Browser: the distance sensor's stream → `near` (threshold `touch.inviteNear`) and `ok` |
 | `src/ops/` | Operator screens and debug panel |
 | `src/wall/` | Particle wall. `main.js` holds the application flow, keys and the frame order. |
 | `src/wall/materials.js`, `links.js`, `words.js` | Pure (no Three.js): which material each hand shows, bridges, innovation words. Tested in `network.test.js`. |
@@ -81,6 +85,7 @@ LIDAR=off npm run dev  # no bridge; open /?input=mouse
 npm test               # node --test test/*.test.js
 npm run build
 node bridge/lidar.js               # hardware check
+node bridge/distance.js            # ESP32 distance sensor check
 node bridge/server.js --fake       # bridge alone on 127.0.0.1:8010
 npm run app:wall -- --lidar=fake   # the desktop wall app (Electron), also app:portal
 npm run dist:wall                  # its installer in release/, also dist:portal
