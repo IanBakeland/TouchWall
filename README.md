@@ -123,7 +123,8 @@ anyone tries. The first real touch sends it away at once; if the visitor stays, 
 after **5 s** without a touch, and it fades out when they walk away. Without a sensor (unplugged,
 or the mouse demo) the wall cannot see anyone, so it asks whenever it has been quiet for 5 s.
 
-The ESP32 sketch prints one line per reading over USB at 115 200 baud: the distance in cm
+The ESP32 sketch (`esp32/touchwall_distance/`, open it in the Arduino IDE) prints one line per
+reading over USB at 115 200 baud: the distance in cm
 (`0` = no echo), and `BUTTON` when its button is pressed (ignored). `bridge/distance.js` reads it
 and finds it by itself: the USB serial port that is not the lidar's CP2102N. An ESP32 board with a
 CP210x chip looks the same as the lidar; name its port then (`SENSOR=/dev/cu.…`, §5, or `sensor`
@@ -639,6 +640,7 @@ src/
   phone/             the phone page
   portal/            the LED portal page: main.js (view, phones, loop), model.js (3D model)
 server/            Vite plugins: phone server (+ hub.js, zoneSessions.js), LiDAR bridge
+esp32/             the distance sensor's Arduino sketch (touchwall_distance/)
 scripts/qr-pdf.js  the printable phone QR codes (npm run qr-pdf, -- --portal for the portal)
 worker/            Cloudflare Worker for phones online (existing deployment)
 public/photos/     213 product photos + cutout/ (cut-outs) + depth/ (depth maps) + photos.csv,
