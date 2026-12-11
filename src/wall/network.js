@@ -28,6 +28,8 @@ import { createWords } from './words.js';
 const WIDTH = MAX_TOUCHES;
 const ROWS = 7;
 const NO_HAND = { x: 0, y: 0, s: 0, pid: -1, age: 0, rel: 0 };
+const PUSH_RIM = 1.45;  // the call to touch's ragged rim reaches out to this x its radius (particles.wgsl)
+const PUSH_EASE = 0.5;  // seconds: time constant of a material moving aside, about the web's springs
 
 // library = { photos, groups, concepts }, colours = colors.csv rows (the products' own
 // colours), look = { photos, cuts, size }: photo thumbnails (photos.js), for the colour the
@@ -53,13 +55,14 @@ export function createNetwork({ library, colours, look }) {
 	const links = createLinks();
 	const words = createWords({ concepts: library.concepts, photos: library.photos, groups: library.groups });
 	const set = (row, col, values) => data.set(values, (row * WIDTH + col) * 4);
+	const pushX = new Array(WIDTH).fill(0); // per material slot: how far the call to touch moved it aside (m)
 
 	return {
 		texture,
 
 		// slots = touch slots (touch.js), phones = zone slots (zones.js), now = wall clock (s),
 		// time = flow time, wall = visible wall {x, y} (m), invite = the call to touch
-		// { x, y, text } (invite.js) or null, cfg = { field, reveal, connect, concepts, zones } (config.js).
+		// { x, y, s, r, text } (invite.js) or null, cfg = { field, reveal, connect, concepts, zones } (config.js).
 		update({ dt, now, time, slots, phones, wall, invite = null, cfg }) {
 			// a phone's product is formed exactly; a new hand forms the innovation of a word it
 			// touches, else a material in the colour of the web there
@@ -92,6 +95,29 @@ export function createNetwork({ library, colours, look }) {
 					? [{ key: `p${z.slot}:${z.product}`, x: z.x, y: z.y, s: z.s, pid: z.product, tx: z.tx, ty: z.ty }] : [])),
 			];
 			const mats = materials(hands, now, dt, { releaseTime: cfg.reveal.release, size: S }, choose);
+			// When the web tears open for someone (invite.js), a material standing there moves
+			// aside, out past the rim, with its name and bridges, and back once the hole closes.
+			// Eased like the web's springs, so it goes with the particles; the material's
+			// particles follow its position (reveal.wgsl). Sideways only: the hole is nearly as
+			// tall as the wall. Towards the nearer side, unless there is more room on the other;
+			// never off the wall (reveal.wgsl would clamp it back anyway).
+			const ease = 1 - Math.exp(-dt / PUSH_EASE);
+			mats.forEach((m, k) => {
+				let want = 0;
+				if (invite?.s > 0 && m.pid >= 0) {
+					const clear = invite.r * PUSH_RIM + S / 2;
+					const dx = m.x - invite.x;
+					if (Math.abs(dx) < clear && Math.abs(m.y + cfg.reveal.lift * S - invite.y) < clear) {
+						const lim = wall.x / 2 - S / 2;
+						let side = dx >= 0 ? 1 : -1;
+						const room = (sd) => lim - sd * invite.x;
+						if (room(side) < clear && room(-side) > room(side)) side = -side;
+						want = invite.s * (Math.min(Math.max(invite.x + side * clear, -lim), lim) - m.x);
+					}
+				}
+				pushX[k] = m.pid >= 0 ? pushX[k] + (want - pushX[k]) * ease : 0;
+				m.x += pushX[k];
+			});
 			const bridges = links(dt, mats, cfg.connect);
 			const floating = words.update({ dt, now, time, hands: mats, phones, wall, cfg });
 			// the words fade while they pass through the hole, so the instruction stands alone there

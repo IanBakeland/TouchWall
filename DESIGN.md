@@ -289,4 +289,6 @@ differences; add to this list when you add one.
   own speed; nothing else in the web changes. The instruction inside is HTML on top
   (`overlay.js`, `#invite` in `style.css`): Helvetica bold capitals, so it does not read as one more
   innovation word; those fade while they pass through the hole. It is not a hand: no
-  material, no bridges.
+  material, no bridges. A material standing where the hole opens moves aside, out past the
+  rim (with its name and bridges), eased like the web's springs, and back when it closes
+  (`network.js`).

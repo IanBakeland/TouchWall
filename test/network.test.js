@@ -258,6 +258,26 @@ test('a touch too close to another material forms none, until that one has its l
 	assert.deepEqual(shown(), [-2, 1, 1.5], 'in A\'s last 2 s B gets its own');
 });
 
+test('the call to touch moves a material aside, with the web, and back when it closes', () => {
+	const network = createNetwork({ library: { ...library, concepts }, colours });
+	const netCfg = { field, reveal: { ...revealCfg, tapHold: 30 }, connect, concepts: { ...conceptCfg, on: false } };
+	const off = { x: 0, y: 0, s: 0, vx: 0, vy: 0 };
+	const step = (now, s, invite = null) => {
+		network.update({ dt: 0.1, now, time: 100, slots: [{ x: 0.3, y: 0, s, vx: 0, vy: 0 }, ...Array(7).fill(off)],
+			phones: [], wall, invite, cfg: netCfg });
+		return network.texture.image.data[0]; // row 0, slot 0: the material's x
+	};
+	step(0, 1);
+	step(0.1, 0.5); // a tap at x = 0.3 that stays
+	const hole = { x: 0, y: 0, s: 1, r: 1, text: 1 };
+	let x = step(0.2, 0, hole);
+	assert.ok(x > 0.3 && x < 1, `it starts to move, not jump, got ${x}`);
+	for (let t = 0.3; t < 4; t += 0.1) x = step(t, 0, hole);
+	assert.ok(Math.abs(x - (wall.x / 2 - S / 2)) < 0.05, `to the right, as far as the wall goes, got ${x}`);
+	for (let t = 4; t < 8; t += 0.1) x = step(t, 0);
+	assert.ok(Math.abs(x - 0.3) < 0.01, `back where it formed, got ${x}`);
+});
+
 test('a swipe moves the particles but forms no new materials: only the first touch shows one', () => {
 	const network = createNetwork({ library: { ...library, concepts }, colours });
 	const netCfg = { field, reveal: revealCfg, connect, concepts: { ...conceptCfg, on: false } };
