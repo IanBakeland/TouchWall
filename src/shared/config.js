@@ -126,11 +126,11 @@ export const touch = {
 	testPosX: 0.3,         // Testposx       (m)
 	testPosY: -0.2,        // Testposy       (m)
 	matchDist: 0.8,        // MATCH_DIST in script_touches_callbacks (m)
-	inviteAfter: 5,        // (web only)     seconds without a touch before someone near sees "touch the wall"
 	inviteNear: 150,       // (web only)     near = the ESP32 distance sensor reads closer than this (cm)
-	inviteX: 0.5,          // (web only)     where the sensor hangs and the prompt shows: 0 = left, 1 = right
-	inviteScale: 1.5,      // (web only)     size of the prompt, 1 = a dark patch 1.1 m wide
-	inviteStrength: 0.3,   // (web only)     strength of the invite's own touch: the particles open into a ring
+	inviteHold: 5,         // (web only)     seconds the web stays open for someone who arrives (invite.js)
+	inviteX: 0.5,          // (web only)     where the sensor hangs and the web opens: 0 = left, 1 = right
+	inviteRadius: 0.8,     // (web only)     radius of the opening (m)
+	inviteText: 'put your hand on the screen', // (web only) the instruction inside it, read at start
 };
 
 export const view = {

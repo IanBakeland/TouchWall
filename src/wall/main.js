@@ -165,7 +165,7 @@ async function init() {
 	const fit = params.get('fit') || view.fit;
 
 	touch = createTouch(canvas, touchConfig, () => wall);
-	const invite = createInvite(document.querySelector('#invite'), canvas, touchConfig);
+	const invite = createInvite(touchConfig);
 
 	const overlay = createOverlay({ canvas, camera: wallCam.camera, library, cfg: zoneConfig });
 	// the QR code is printed, not on the wall (npm run qr-pdf); its room code is this one
@@ -243,7 +243,6 @@ async function init() {
 		// nobody sees. The GPU starts working when the wall goes live.
 		if (stage !== 'live') {
 			invite.reset();
-			touch.setInvite(null);
 			return;
 		}
 
@@ -252,10 +251,8 @@ async function init() {
 		overlay.update(phones);
 		const slots = touch.update(dt);
 		// only when the distance sensor sees someone: no sensor (mouse mode, unplugged) = no prompt
-		const near = presence?.near ?? false;
-		// one frame behind the touches: invisible, and it needs this frame's `touching`
-		touch.setInvite(invite.update(dt, touch.touching, near, wall));
-		engine.frame({ dt, now: now / 1000, time, slots, phones, wall });
+		const call = invite.update(dt, touch.touching, presence?.near ?? false, wall);
+		engine.frame({ dt, now: now / 1000, time, slots, phones, wall, invite: call });
 
 		fpsFrames++;
 		fpsTime += dt;

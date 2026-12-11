@@ -262,6 +262,20 @@ test('a phone product forms at its zone through the network', () => {
 	assert.deepEqual([d[0], d[1], d[3]], [-2, Math.fround(0.3), 42], 'at the zone (float texture)');
 });
 
+test('the instruction of the call to touch is drawn as a word: the text layer after the concepts', () => {
+	const network = createNetwork({ library: { ...library, concepts }, colours });
+	const netCfg = { field, reveal: revealCfg, connect, concepts: { ...conceptCfg, on: false } };
+	const slots = Array.from({ length: 8 }, () => ({ x: 0, y: 0, s: 0, vx: 0, vy: 0 }));
+	const invite = { x: -1.5, y: 0, s: 1, r: 0.8, text: 0.5 };
+	network.update({ dt: 0.1, now: 0, time: 100, slots, phones: [], wall, invite, cfg: netCfg });
+	const d = network.texture.image.data;
+	const cell = (row, k) => (row * 8 + k) * 4; // the texture is 8 columns wide
+	const words = Array.from({ length: 6 }, (_, k) => ({ at: d[cell(5, k)], B: d.slice(cell(6, k), cell(6, k) + 4) }));
+	const shown = words.filter((w) => w.B[0] > 0);
+	assert.equal(shown.length, 1);
+	assert.deepEqual([shown[0].at, ...shown[0].B], [-1.5, 0.5, concepts.length, 0, 1], 'x, alpha, layer, length, own');
+});
+
 test('stretchContrast spreads a white product over the full range, keeps the background', () => {
 	const px = new Uint8ClampedArray([200, 200, 200, 255, 240, 240, 240, 255, 255, 255, 255, 255]);
 	// enough product pixels for the statistics: repeat the two product greys

@@ -26,6 +26,7 @@
 //   view   = (camera x, camera y, wall width, wall height), for the density lookups
 //   misc   = (point size (px), edge fray, Material Reveal on 0/1, photo background brightness)
 //   stream = (filaments per hand, particles in filaments, filament speed, filament glow)
+//   open   = (x, y, strength 0..1, radius (m)): the call to touch (invite.js), not in TD
 //   touchA = touches 0..3, touchB = touches 4..7, one column each: (x, y, strength, radius)
 //   zoneData = small float texture (see zones.js), read with textureLoad:
 //              row 0, x = z: zone z as (x, y, radius, strength)       = uZone in TD
@@ -60,6 +61,7 @@ fn particleStep(
 	view: vec4f,
 	misc: vec4f,
 	stream: vec4f,
+	open: vec4f,
 	touchA: mat4x4f,
 	touchB: mat4x4f,
 	zoneData: texture_2d<f32>,
@@ -479,6 +481,22 @@ fn particleStep(
 			}
 			linkGlow = max(linkGlow, pull * grow * select(0.35, 1.0, joins));
 		}
+	}
+
+	// --- the call to touch (not in TouchDesigner, see DESIGN.md): for someone the distance
+	// sensor sees, the web tears open around open.xy and the instruction shows inside.
+	// Only the targets move, so the springs open the hole and close it again at the
+	// particles' own speed when the strength drops back to 0.
+	if (open.z > 0.001) {
+		let od = pos3.xy - open.xy;
+		let dir = normalize(od + 1e-5);
+		// a ragged rim, not a disc: the radius wanders with the direction, slowly in time
+		let rag = 0.3 * snoise(vec3f(dir * 1.6, t * 0.07)) + 0.15 * snoise(vec3f(dir * 4.0, t * 0.11 + 3.0));
+		let oR = open.w * (1.0 + rag);
+		// everything inside moves out to just past the rim, crowding it a little; the push
+		// fades out beyond the rim, so the web around the hole keeps its shape
+		let push = open.z * oR * 0.85 * (1.0 - smoothstep(0.0, 1.3, length(od) / oR));
+		pos3 = vec3f(pos3.xy + dir * push, pos3.z);
 	}
 
 	// The first MAX_TOUCHES points are invisible probes in TouchDesigner.

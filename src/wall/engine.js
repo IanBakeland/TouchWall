@@ -11,7 +11,7 @@ import { texture, uniform } from 'three/tsl';
 
 import {
 	concepts as conceptConfig, connect as connectConfig, field, physics, reveal as revealConfig,
-	zones as zoneConfig,
+	touch as touchConfig, zones as zoneConfig,
 } from '../shared/config.js';
 import { fetchColours, fetchConcepts, fetchLibrary } from '../shared/library.js';
 import { createTextTexture, loadCutoutTexture, loadDepthTexture, loadPhotoTexture, THUMB } from './photos.js';
@@ -38,8 +38,11 @@ export async function createEngine({ renderer, count, zoneSlots }) {
 	// name_lib: the short wall names (capitals), for the hidden name inside a material;
 	// the concept names are those short names (innovation_names.csv name_on_wall)
 	const nameTexture = createTextTexture(library.photos.map((p) => (concepts[p.id]?.name ?? p.title).trim().toUpperCase()));
-	// concept_lib: the same names in lower case, for the floating words (words.wgsl)
-	const conceptTexture = createTextTexture(concepts.map((c) => c.name.trim().toLowerCase()));
+	// concept_lib: the same names in lower case, for the floating words (words.wgsl), plus
+	// one layer after them: the call to touch's instruction (network.js)
+	const wordTexts = concepts.map((c) => c.name.trim().toLowerCase());
+	wordTexts[concepts.length] = touchConfig.inviteText;
+	const conceptTexture = createTextTexture(wordTexts);
 
 	const wallCam = createWallCamera();
 	const zones = createZones(library.groups, zoneConfig, zoneSlots);
@@ -78,11 +81,12 @@ export async function createEngine({ renderer, count, zoneSlots }) {
 		},
 
 		// One frame: simulate and draw into the current render target.
-		// time = null_time, slots = touch slots (touch.js), phones = zones.update(), wall = {x, y} m
-		frame({ dt, now, time, slots, phones, wall }) {
+		// time = null_time, slots = touch slots (touch.js), phones = zones.update(), wall = {x, y} m,
+		// invite = the call to touch { x, y, s, r, text } (invite.js) or null
+		frame({ dt, now, time, slots, phones, wall, invite = null }) {
 			wallCam.update(time, field.cameraSway);
 			network.update({
-				dt, now, time, slots, phones, wall,
+				dt, now, time, slots, phones, wall, invite,
 				cfg: { field, reveal: revealConfig, connect: connectConfig, concepts: conceptConfig, zones: zoneConfig },
 			});
 			shared.uniforms.view.value.set(0, 0, wall.x, wall.y); // the camera looks at the wall centre
@@ -98,7 +102,7 @@ export async function createEngine({ renderer, count, zoneSlots }) {
 
 			// the web, then its grade: the other layers take their colours from it
 			const common = { f: field, ph: physics, time, dt, camDistance: wallCam.distance };
-			particles.update({ ...common, renderer, wall, revealOn: revealConfig.on });
+			particles.update({ ...common, renderer, wall, revealOn: revealConfig.on, open: invite });
 			renderer.compute(particles.compute);
 			compositor.renderWall(scenes.web, wallCam.camera, field);
 			compositor.renderWords(wall, conceptConfig);

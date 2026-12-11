@@ -117,49 +117,31 @@ test('an empty LiDAR list releases the touch; Use LiDAR off ignores it', () => {
 	assert.equal(live(off.run(1.1)).length, 0);
 });
 
-test('the invite touch is weak, does not count as touching, and a real touch takes over', () => {
-	const { pointer, touch, run } = setup();
-	touch.setInvite({ x: 1, y: 0, s: 0.3 });
-	const [slot] = live(run(1.1));
-	assert.ok(Math.abs(slot.s - 0.3) < 1e-9, `capped at the invite's strength, got ${slot.s}`);
-	assert.equal(touch.touching, false);
-	assert.equal(slot.invite, true, 'marked, so it gets no material (network.js)');
-	pointer('pointerdown', 1, 400, 125); // on the invite's spot: same slot, full strength
-	assert.equal(touch.touching, false, 'updated on the next frame');
-	touch.setInvite(null);
-	const [hand] = live(run(1.1));
-	assert.equal(hand.s, 1);
-	assert.equal(hand.invite, false);
-	assert.equal(touch.touching, true);
-});
-
-test('the call to touch shows to someone near, in front of the sensor, and gives way to a touch', () => {
-	const el = { style: { setProperty() {} } };
-	const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 600, height: 250 }) };
-	const cfg = { inviteAfter: 5, inviteX: 0.25, inviteScale: 1, inviteStrength: 0.3 };
-	const invite = createInvite(el, canvas, cfg);
+test('the call to touch opens the web for someone who arrives, once, and a touch ends it', () => {
+	const cfg = { inviteHold: 5, inviteX: 0.25, inviteRadius: 0.8 };
+	const invite = createInvite(cfg);
 	const wall = { x: 6, y: 2.5 };
 	let p;
 	const step = (seconds, near, touching = false) => {
 		for (let t = 0; t < seconds - 1e-9; t += 1 / 60) p = invite.update(1 / 60, touching, near, wall);
 		return p;
 	};
-	assert.equal(step(10, false), null, 'nobody near: nothing');
-	const shown = step(1.1, true); // someone walks up to a quiet wall: at once, faded in after 1 s
-	assert.equal(shown.x, -1.5, 'a quarter across the 6 m wall');
-	assert.ok(Math.abs(shown.s - 0.3) < 1e-9, 'full invite strength once faded in');
-	assert.equal(el.style.opacity, '1.000');
-	assert.equal(step(0.1, true, true), null, 'a touch sends it away');
-	assert.equal(step(4.8, true), null, 'and it waits inviteAfter seconds off the wall');
-	assert.ok(step(1.2, true).s > 0.29, 'then asks again');
-	const leaving = step(0.5, false);
-	assert.ok(leaving.s > 0.1 && leaving.s < 0.2, `fades out when they walk away, got ${leaving.s}`);
-	assert.equal(step(0.6, false), null);
-	assert.equal(el.style.opacity, '0');
-	step(6, true);
+	assert.equal(step(3, false), null, 'nobody near: nothing');
+	const open = step(2, true);
+	assert.deepEqual([open.x, open.y, open.s, open.r, open.text], [-1.5, 0, 1, 0.8, 1],
+		'in front of the sensor (a quarter across), fully open, the words in');
+	const closing = step(3.2, true);
+	assert.equal(closing.s, 0, 'after 5 s the push stops: the springs close the hole');
+	assert.ok(closing.text > 0 && closing.text < 1, `the words fade meanwhile, got ${closing.text}`);
+	assert.equal(step(1, true), null, 'then it is over');
+	assert.equal(step(10, true), null, 'once per arrival, even if they stay');
+	step(1, false);
+	assert.equal(step(0.5, true).s > 0, true, 'the next arrival opens it again');
+	const touched = step(0.1, true, true);
+	assert.equal(touched.s, 0, 'a touch closes it at once');
+	assert.equal(step(1, true), null);
 	invite.reset();
-	assert.equal(el.style.opacity, '0');
-	assert.equal(step(1, true), null, 'after leaving the live stage it waits the full spell again');
+	assert.ok(step(0.1, true).s > 0, 'after leaving the live stage someone standing there counts as arriving');
 });
 
 test('a moving hand gets a smoothed velocity (hand wake), a released slot none', () => {

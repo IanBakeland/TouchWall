@@ -16,8 +16,7 @@ import { MAX_TOUCHES } from '../shared/config.js';
 export function createTouch(canvas, cfg, wallSize) {
 	const pointers = new Map(); // pointerId -> {x, y} in wall meters
 	let lidar = [];             // latest LiDAR touches, {x, y} in 0..1 of the image
-	let invite = null;          // the call to touch (invite.js), {x, y, s} in wall meters
-	let touching = false;       // a real hand on the wall in the last update (not the invite)
+	let touching = false;       // a hand on the wall in the last update
 	const slots = Array.from({ length: MAX_TOUCHES }, () => ({ x: 0, y: 0, s: 0, r: cfg.radius, vx: 0, vy: 0 }));
 	const prev = slots.map(() => ({ x: 0, y: 0 })); // slot positions of the last update
 	// where each slot's finger really was in the last update: matching uses this, not the
@@ -70,14 +69,12 @@ export function createTouch(canvas, cfg, wallSize) {
 		dt = Math.max(dt, 1e-4);
 		const attack = dt / Math.max(cfg.attack, 1e-3);
 		const releaseStep = dt / Math.max(cfg.release, 1e-3);
-		// per slot: 0 = free, else the strength its touch fades towards (1, or the invite's)
-		const held = new Array(MAX_TOUCHES).fill(0);
+		const held = new Array(MAX_TOUCHES).fill(false);
 		const touches = rawTouches();
 		touching = touches.length > 0;
-		if (invite?.s > 0) touches.push({ ...invite, max: invite.s, isInvite: true });
 
 		// match raw touches to slots: the live slot whose finger was nearest, else the weakest slot
-		for (const { x, y, max = 1, isInvite = false } of touches) {
+		for (const { x, y } of touches) {
 			let best = -1;
 			let bestD = cfg.matchDist;
 			slots.forEach((sl, i) => {
@@ -98,17 +95,16 @@ export function createTouch(canvas, cfg, wallSize) {
 			const k = cfg.followLag <= 0 ? 1 : 1 - Math.exp(-dt / cfg.followLag);
 			slots[best].x += (x - slots[best].x) * k;
 			slots[best].y += (y - slots[best].y) * k;
-			held[best] = max;
+			held[best] = true;
 			seen[best].x = x;
 			seen[best].y = y;
-			slots[best].invite = isInvite; // the invite only pulls the web: no material, no words
 		}
 
-		// fade in up to held[i], fade out down to it (0 when released)
+		// fade in while held, out when released
 		// velocity: smoothed over ~0.15 s like script_touch_vel
 		const kv = Math.min(1, dt / 0.15);
 		slots.forEach((sl, i) => {
-			sl.s = Math.min(sl.s + attack, Math.max(held[i], sl.s - releaseStep));
+			sl.s = held[i] ? Math.min(1, sl.s + attack) : Math.max(0, sl.s - releaseStep);
 			sl.r = cfg.radius;
 			sl.vx = sl.s <= 0 ? 0 : sl.vx + ((sl.x - prev[i].x) / dt - sl.vx) * kv;
 			sl.vy = sl.s <= 0 ? 0 : sl.vy + ((sl.y - prev[i].y) / dt - sl.vy) * kv;
@@ -123,10 +119,6 @@ export function createTouch(canvas, cfg, wallSize) {
 		// list = [{ x, y }] in 0..1 of the image. Replaced every revolution; [] releases all.
 		setLidar(list) {
 			lidar = list;
-		},
-		// p = { x, y, s } in wall meters with s < 1 (a weak touch), or null
-		setInvite(p) {
-			invite = p;
 		},
 		get touching() {
 			return touching;

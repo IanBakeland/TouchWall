@@ -36,6 +36,7 @@ export function createParticles({ count, photoTexture, cutTexture, zoneTexture, 
 		phys: uniform(new THREE.Vector4()),
 		misc: uniform(new THREE.Vector4()),
 		stream: uniform(new THREE.Vector4()),
+		open: uniform(new THREE.Vector4()), // the call to touch's hole (x, y, strength, radius)
 	};
 
 	const photos = texture(photoTexture);
@@ -76,8 +77,9 @@ export function createParticles({ count, photoTexture, cutTexture, zoneTexture, 
 
 		// Copy parameters into the uniforms. `wall` = visible wall size {x, y} in meters.
 		// Also renders this frame's fold texture, so call it before renderer.compute().
-		// f = config.field, ph = config.physics.
-		update({ renderer, f, ph, revealOn, wall, time, dt, camDistance }) {
+		// f = config.field, ph = config.physics, open = the call to touch's hole
+		// { x, y, s, r } (invite.js) or null.
+		update({ renderer, f, ph, revealOn, wall, time, dt, camDistance, open }) {
 			folds.update(renderer, wall, time);
 			u.wall.value.set(wall.x, wall.y, restart ? 1 : 0, 0);
 			u.blob.value.set(f.blobs, f.blobFraction, f.blobSizeMin, f.blobSizeMax);
@@ -89,6 +91,7 @@ export function createParticles({ count, photoTexture, cutTexture, zoneTexture, 
 			u.phys.value.set(ph.flow, ph.repulsion, ph.wake, time);
 			u.misc.value.set(f.pointSize, f.edgeFray, revealOn ? 1 : 0, f.photoBackground);
 			u.stream.value.set(f.filaments, f.streamAmount, f.streamSpeed, f.filamentGlow);
+			u.open.value.set(open?.x ?? 0, open?.y ?? 0, open?.s ?? 0, open?.r ?? 1);
 			restart = false;
 		},
 	};

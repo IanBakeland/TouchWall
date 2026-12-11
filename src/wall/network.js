@@ -16,12 +16,14 @@
 //   row 4  link k = (strength, 0, 0, 0)                       uLinkB
 //   row 5  word k = (x, y, angle, bend)                       uWA (glsl_words)
 //   row 6  word k = (alpha, concept id, length (m), own)      uWB
+// The call to touch's instruction (invite.js) is drawn as one more word: its text is the
+// layer after the concepts in concept_lib (engine.js).
 
 import * as THREE from 'three/webgpu';
 import { MAX_TOUCHES, reveal as revealConfig } from '../shared/config.js';
 import { createMaterials, matchPid } from './materials.js';
 import { createLinks } from './links.js';
-import { createWords } from './words.js';
+import { createWords, MAX_WORDS } from './words.js';
 
 const WIDTH = MAX_TOUCHES;
 const ROWS = 7;
@@ -53,9 +55,9 @@ export function createNetwork({ library, colours, look }) {
 		texture,
 
 		// slots = touch slots (touch.js), phones = zone slots (zones.js), now = wall clock (s),
-		// time = flow time, wall = visible wall {x, y} (m),
-		// cfg = { field, reveal, connect, concepts, zones } (config.js).
-		update({ dt, now, time, slots, phones, wall, cfg }) {
+		// time = flow time, wall = visible wall {x, y} (m), invite = the call to touch
+		// { x, y, text } (invite.js) or null, cfg = { field, reveal, connect, concepts, zones } (config.js).
+		update({ dt, now, time, slots, phones, wall, invite = null, cfg }) {
 			// a phone's product is formed exactly; a new hand forms the innovation of a word it
 			// touches, else a material in the colour of the web there
 			const choose = (x, y, inUse, hand) => {
@@ -64,12 +66,11 @@ export function createNetwork({ library, colours, look }) {
 				if (cid >= 0) return words.bestMaterial(cid, inUse);
 				return matchPid(x, y, inUse, { field: cfg.field, wall, time, library, look, colours });
 			};
-			// every tap and every phone product is a hand; the call to touch (invite.js) is
-			// not: it gets no material
+			// every tap and every phone product is a hand
 			slots.forEach((sl, i) => {
 				if (sl.s > 0 && prevS[i] <= 0) slotTap[i] = -1;   // a new touch: a new tap
 				const holding = sl.s > 0 && sl.s >= prevS[i];      // fading out = the hand left
-				if (holding && !sl.invite) {
+				if (holding) {
 					if (!taps.has(slotTap[i])) slotTap[i] = nextTap++;
 					// The tap stays where the finger first landed: a swipe only moves the particles
 					// (the wake, row 2), it never forms new materials along its way.
@@ -88,6 +89,12 @@ export function createNetwork({ library, colours, look }) {
 			const mats = materials(hands, now, dt, { releaseTime: cfg.reveal.release, size: S }, choose);
 			const bridges = links(dt, mats, cfg.connect);
 			const floating = words.update({ dt, now, time, hands: mats, phones, wall, cfg });
+			// the instruction takes a free word slot (else the last), styled like a material's name
+			if (invite?.text > 0) {
+				const free = floating.findIndex((w) => w.alpha <= 0);
+				floating[free >= 0 ? free : MAX_WORDS - 1] = { x: invite.x, y: invite.y, ang: 0, bend: 0,
+					alpha: invite.text, concept: library.concepts.length, len: 0, own: 1 };
+			}
 
 			for (let k = 0; k < WIDTH; k++) {
 				const h = mats[k] ?? NO_HAND;
