@@ -5,7 +5,7 @@ A wall you can touch. **400 000 particles** form drifting clouds of building-mat
 hands, and the material under each hand gathers into a sharp product shape, then dissolves
 again when they let go. Visitors can also pick a category on their **phone** via a QR code.
 When someone walks up to the wall, an **ESP32 distance sensor** notices them and the wall asks
-to touch it: the web tears open and **"put your hand on the screen"** appears inside (§1,
+to touch it: the web tears open and **"TOUCH & EXPLORE"** appears inside (§1,
 *The prompt for visitors*).
 
 **The LED portal** (`portal.html`, §8a): the same particle wall on the two LED walls of the
@@ -119,7 +119,7 @@ People walking past do not know the wall reacts to touch, so the wall asks them.
 with an ultrasonic distance sensor** stands by the wall, facing the room, plugged into the wall
 computer by USB. When someone **arrives** (closer than 150 cm, or the ESP32's own
 `PRESENCE:1`), the web in front of the sensor **tears open** into a ragged hole for **5 s**, and
-**"put your hand on the screen"** appears inside it in Helvetica capitals, set apart from the innovation
+**"TOUCH & EXPLORE"** appears inside it in Helvetica capitals, set apart from the innovation
 words (it breathes slowly where they only drift, and they fade while they pass through the
 hole). Then the hole closes again at the particles' own speed. It comes once per arrival; a real
 touch closes it at once. Without a sensor (unplugged, or the mouse demo) there is no prompt.
