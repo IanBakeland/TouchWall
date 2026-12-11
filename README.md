@@ -5,7 +5,8 @@ A wall you can touch. **400 000 particles** form drifting clouds of building-mat
 hands, and the material under each hand gathers into a sharp product shape, then dissolves
 again when they let go. Visitors can also pick a category on their **phone** via a QR code.
 When someone walks up to the wall, an **ESP32 distance sensor** notices them and the wall asks
-**"touch the wall"** (§1, *The prompt for visitors*).
+to touch it: the web tears open and **"put your hand on the screen"** appears inside (§1,
+*The prompt for visitors*).
 
 **The LED portal** (`portal.html`, §8a): the same particle wall on the two LED walls of the
 walk-through portal, as a 3D model you can explore with the mouse or a touchpad. The portal is
@@ -112,16 +113,15 @@ see DESIGN.md, *Differences from the TouchDesigner file*.
 A restart (power cut, crash, reboot) needs no operator: the calibration is saved, so the wall
 learns the empty room for 2 s and goes live.
 
-### The prompt for visitors: "touch the wall"
+### The prompt for visitors: the web opens
 
 People walking past do not know the wall reacts to touch, so the wall asks them. An **ESP32
 with an ultrasonic distance sensor** stands by the wall, facing the room, plugged into the wall
-computer by USB. When someone comes **closer than 150 cm** and nobody touches the wall,
-**"touch the wall"** fades in over a dark patch in front of the sensor. A weak touch sits under
-it, so the particles open into a ring around the words: the wall shows what a touch does before
-anyone tries. The first real touch sends it away at once; if the visitor stays, it asks again
-after **5 s** without a touch, and it fades out when they walk away. Without a sensor (unplugged,
-or the mouse demo) there is no prompt.
+computer by USB. When someone **arrives** (closer than 150 cm, or the ESP32's own
+`PRESENCE:1`), the web in front of the sensor **tears open** into a ragged hole for **5 s**, and
+**"put your hand on the screen"** appears inside it, drawn like the innovation words. Then the
+hole closes again at the particles' own speed. It comes once per arrival; a real touch closes it
+at once. Without a sensor (unplugged, or the mouse demo) there is no prompt.
 
 The ESP32 sketch (`esp32/touchwall_distance/`, open it in the Arduino IDE) prints one line per
 reading over USB at 115 200 baud: the distance in cm
@@ -132,13 +132,14 @@ and finds it by itself: the USB serial port that is not the lidar's CP2102N. An 
 CP210x chip looks the same as the lidar; name its port then (`SENSOR=/dev/cu.…`, §5, or `sensor`
 in the app's `settings.json`, §5a). Hardware check: `node bridge/distance.js`.
 
-It goes through the normal touch slots (`src/lidar/presence.js` → `src/wall/invite.js` →
-`touch.setInvite()`), so the shaders know nothing about it. In the **H** panel under Touch:
-*Invite Near (cm)* with the live *Sensor* reading next to it to set it on site, *Invite After
-Touch (s)*, *Invite Position (sensor)* (one ultrasonic sensor cannot tell where along the wall
-someone stands, so the prompt shows where the sensor hangs: 0 = left edge, 1 = right),
-*Invite Size* and *Invite Pull* (0 = only the words, no particles); defaults in
-`shared/config.js` (`touch.invite*`). The words themselves are in `index.html`.
+`src/lidar/presence.js` → `src/wall/invite.js` (when, where, how open) → `engine.js`: the hole
+is the `open` uniform of `particles.wgsl`, which pushes the particles' targets out of it (so the
+springs open and close it), and the instruction is one more word for `words.wgsl` (its text is the
+layer after the concepts). In the **H** panel under Touch: *Invite Near (cm)* with the live
+*Sensor* reading next to it to set it on site, *Invite Open (s)*, *Invite Position (sensor)* (one
+ultrasonic sensor cannot tell where along the wall someone stands, so the hole opens where the
+sensor hangs: 0 = left edge, 1 = right) and *Invite Radius (m)*; defaults in `shared/config.js`
+(`touch.invite*`), where `inviteText` holds the instruction (read at start).
 
 ---
 
@@ -555,9 +556,9 @@ npm test             # all tests (node:test)
 | `test/detect.test.js` | Polar → wall maths, rotate/mirror, background learning, clustering (distance-aware join, single far points, wide blobs ignored), self-healing background, homography, corner validation, the calibrator, inside/outside and edge tolerance |
 | `test/tracker.test.js` | Confirmation, stray rejection, dropout hold, fast swipes, stable ids |
 | `test/pipeline.test.js` | **The fake wall's whole visitor script**, 480 revolutions, through the real pipeline |
-| `test/touch.test.js` | Touch slots: fades, matching, multi-touch, LiDAR coordinates → wall metres, release, hand velocity, the invite marked as not a hand; the prompt shows to someone near, gives way to a touch and fades when they leave |
+| `test/touch.test.js` | Touch slots: fades, matching, multi-touch, LiDAR coordinates → wall metres, release, hand velocity; the call to touch opens for someone who arrives, once, in front of the sensor, and a touch closes it |
 | `test/zones.test.js` | With a *Product Hold* time a phone's product lets go after it and a new pick shows again; 0 keeps products; subcategories stay; a product has no energy wave |
-| `test/network.test.js` | The TD hand logic on the CPU: the shader hash, `concepts.csv` / `colors.csv`, a material locked per hand, anchored when the hand moves on and freed after it flowed back, a phone product as a hand, the colour match against `colors.csv`, photo crossfades, bridges growing and fading, innovation words (own name above the material, related words from the edges, touching a word, at most 3 ambient words timed to the clouds), one tap keeping its material 7 s, the photo contrast stretch |
+| `test/network.test.js` | The TD hand logic on the CPU: the shader hash, `concepts.csv` / `colors.csv`, a material locked per hand, anchored when the hand moves on and freed after it flowed back, a phone product as a hand, the colour match against `colors.csv`, photo crossfades, bridges growing and fading, innovation words (own name above the material, related words from the edges, touching a word, at most 3 ambient words timed to the clouds), one tap keeping its material 7 s, the photo contrast stretch, the call to touch's instruction as a word |
 | `test/bridge.test.js` | Lidar packet decoding; the driver on serialport's mock port (info, whole revolutions, resync after a stray byte, unplug mid-scan); the ESP32 lines (distance, button, boot log) and its driver (split lines, unplug); fake ray casting, scenes and visitor |
 | `test/hub.test.js`, `zoneSessions.test.js`, `csv.test.js` | Phone server (from ThreeToTouchDesigner); a 7th phone's product pick takes the zone held longest, never one that is only fading out; only a phone showing a product can tilt it, clamped to -100..100 |
 
@@ -624,7 +625,7 @@ src/
   wall/              the particle wall (Particle_Web_Final) + LiDAR flow in main.js
     engine.js          builds and runs the particle wall each frame (wall and portal)
     touch.js           touch slots: fades, follow delay, hand velocity
-    invite.js          "touch the wall" for someone near (presence.js)
+    invite.js          the call to touch: the web opens for someone who arrives (presence.js)
     particles.js       the web (400 000 particles)
     reveal.js          the material reveal particles
     pointCloud.js      compute + sprite plumbing shared by the particle systems

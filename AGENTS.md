@@ -32,7 +32,8 @@ RPLIDAR C1 ─USB─► bridge/lidar.js ─► bridge/server.js (inside the Vite
                               → bloom; density image for the physics
   src/ops/ops.js          operator screens on a 2D canvas, reads lidar state only
 ESP32 distance sensor ─USB─► bridge/distance.js ─► bridge/server.js ─SSE /lidar/distance─►
-  src/lidar/presence.js   near: true / false → src/wall/invite.js ("touch the wall") → touch.setInvite()
+  src/lidar/presence.js   near: true / false → src/wall/invite.js → engine.js: the web opens
+                          (`open` uniform, particles.wgsl) with the instruction as a word
 Phones → AAW_QR_Site (online) or phone.html (local) → server/hub.js (local Vite plugin, or worker/index.js online) → zones.js
 ```
 

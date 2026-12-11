@@ -228,7 +228,7 @@ differences; add to this list when you add one.
   keep TouchWall's own zone system (§6). Its *forced photo id* idea is kept: a product picked
   on a phone is a hand at its zone that forms exactly that product (see *Added*).
 - The presence / call-to-action text (`glsl_cta`, the "caught" text). TouchWall has its own
-  call to touch ("touch the wall" for someone near the distance sensor, README §1).
+  call to touch (the web opens for someone the distance sensor sees, README §1, and *Added*).
 - `glsl_labels` (opacity 0 in the TD file) and the label branches of the particle shaders.
 - `geo_connect`: it is not rendered in the TD file, so the link age, energy and photo ids it
   needs are not computed. The bridges themselves are drawn by the web, as in TD.
@@ -277,5 +277,10 @@ differences; add to this list when you add one.
   springs that overshoot and swirl) is off for products (`zones.productEnergy` 0, *Product
   Energy* in the panel; 1 = TD's burst). A subcategory pick keeps TD's wave.
 
-- The call to touch ("touch the wall") is not a hand for the TD logic: it pulls the web a little but gets no
-  material, no words and no bridges.
+- The call to touch (asked for by the user; `src/wall/invite.js`): when the ESP32 distance
+  sensor sees someone arrive, the web opens for 5 s in front of the sensor. The `open` uniform
+  of `particles.wgsl` (x, y, strength, radius) pushes the targets of the particles inside a
+  ragged rim out past it, so the springs open the hole and close it again at the particles'
+  own speed; nothing else in the web changes. The instruction inside is one more word for
+  `words.wgsl` (a layer after the concepts in concept_lib), styled like a material's own name.
+  It is not a hand: no material, no bridges.
