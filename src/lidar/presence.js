@@ -2,7 +2,8 @@
 // The browser end of the ESP32 distance sensor (bridge/distance.js): is someone standing
 // near the wall? Only that yes / no reaches the wall (main.js passes it to invite.js).
 //
-//   bridge SSE (~10 Hz) {cm} -> `near`: a reading closer than cfg.inviteNear in the last HOLD_MS
+//   bridge SSE {cm}   -> `near`: a reading closer than cfg.inviteNear in the last HOLD_MS
+//   bridge SSE {near} -> `near`: the ESP32's own verdict (a presence firmware), until it changes
 //
 // `ok` is false while there is no sensor (unplugged, SENSOR=off, silent): the wall then
 // cannot know, and main.js decides what that means.
@@ -13,19 +14,26 @@ const RETRY_MS = 2000; // reconnect delay, same rhythm as the bridge's own retri
 
 // base = URL prefix of the bridge routes; cfg.inviteNear (cm) is read live (panel slider).
 export function createPresence({ base = 'lidar/', cfg }) {
-	const status = { cm: 0, message: 'Connecting to the bridge…' }; // for the operator panel
+	const status = { reading: '-', message: 'Connecting to the bridge…' }; // for the operator panel
 	let seenAt = -Infinity; // last reading
-	let nearAt = -Infinity; // last reading closer than cfg.inviteNear
+	let nearAt = -Infinity; // last distance closer than cfg.inviteNear
+	let said = false;       // the presence firmware's last verdict
 
 	function handle(m) {
 		if (m.error) {
 			seenAt = nearAt = -Infinity;
+			said = false;
 			status.message = m.error;
 			return;
 		}
 		seenAt = performance.now();
-		status.cm = m.cm;
 		status.message = '';
+		if ('near' in m) {
+			said = m.near;
+			status.reading = m.near ? 'someone there' : 'nobody';
+			return;
+		}
+		status.reading = `${m.cm} cm`;
 		// 0 = no echo: nothing in range, not something touching the sensor
 		if (m.cm > 0 && m.cm < cfg.inviteNear) nearAt = seenAt;
 	}
@@ -46,7 +54,7 @@ export function createPresence({ base = 'lidar/', cfg }) {
 			return performance.now() - seenAt < STALE_MS;
 		},
 		get near() {
-			return performance.now() - nearAt < HOLD_MS;
+			return said || performance.now() - nearAt < HOLD_MS;
 		},
 	};
 }

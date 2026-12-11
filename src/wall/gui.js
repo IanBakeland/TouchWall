@@ -3,7 +3,7 @@
 
 import GUI from 'lil-gui';
 
-// sensor: the distance sensor's live reading { cm }, if there is one (src/lidar/presence.js)
+// sensor: the distance sensor's live reading { reading }, if there is one (src/lidar/presence.js)
 export function createGui({
 	field, physics, reveal, connect, concepts, touch, sensor, zones, groups, stats, onSeed, onWallSize,
 }) {
@@ -106,7 +106,7 @@ export function createGui({
 	hand.add(touch, 'testPosY', -1.25, 1.25).name('Test Pos Y (m)');
 	hand.add(touch, 'inviteAfter', 0, 60, 1).name('Invite After Touch (s)');
 	hand.add(touch, 'inviteNear', 20, 400, 5).name('Invite Near (cm)');
-	if (sensor) hand.add(sensor, 'cm').name('Sensor Distance (cm)').listen().disable();
+	if (sensor) hand.add(sensor, 'reading').name('Sensor').listen().disable();
 	hand.add(touch, 'inviteX', 0, 1).name('Invite Position (sensor)');
 	hand.add(touch, 'inviteScale', 0.5, 3).name('Invite Size');
 	hand.add(touch, 'inviteStrength', 0, 1).name('Invite Pull');

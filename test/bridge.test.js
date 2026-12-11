@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { SerialPortMock } from 'serialport';
 
 import { openLidar, parseNode } from '../bridge/lidar.js';
-import { openSensor, parseDistance } from '../bridge/distance.js';
+import { openSensor, parseLine } from '../bridge/distance.js';
 import { cast, FAKE_CORNERS, fakeDistance, fakeScene, HAND } from '../bridge/fake.js';
 
 const node = (start, quality, angle, dist) => {
@@ -73,14 +73,17 @@ test('unplugging the lidar mid-scan rejects the scan, so the bridge can report i
 	SerialPortMock.binding.reset();
 });
 
-test('ESP32 lines: distances in cm, anything else is not a reading', () => {
-	assert.equal(parseDistance('123.45\r'), 123.45, 'Serial.println ends with \\r\\n');
-	assert.equal(parseDistance('0.00'), 0, 'no echo');
-	assert.equal(parseDistance('BUTTON'), null);
-	assert.equal(parseDistance('rst:0x1 (POWERON),boot:0x8'), null, 'the boot log');
-	assert.equal(parseDistance('0x1'), null);
-	assert.equal(parseDistance('-5'), null);
-	assert.equal(parseDistance('99999'), null, 'out of any sensor range: garbled');
+test('ESP32 lines: distances in cm or a presence verdict, anything else is not a reading', () => {
+	assert.deepEqual(parseLine('123.45\r'), { cm: 123.45 }, 'Serial.println ends with \\r\\n');
+	assert.deepEqual(parseLine('0.00'), { cm: 0 }, 'no echo');
+	assert.deepEqual(parseLine('PRESENCE:1\r'), { near: true }, "Indi's firmware: someone there");
+	assert.deepEqual(parseLine('PRESENCE:0'), { near: false });
+	assert.equal(parseLine('PRESENCE:2'), null);
+	assert.equal(parseLine('BUTTON'), null);
+	assert.equal(parseLine('rst:0x1 (POWERON),boot:0x8'), null, 'the boot log');
+	assert.equal(parseLine('0x1'), null);
+	assert.equal(parseLine('-5'), null);
+	assert.equal(parseLine('99999'), null, 'out of any sensor range: garbled');
 });
 
 // An ESP32 on serialport's mock port; `last` is the open one, to send its lines.
@@ -95,13 +98,13 @@ test('the sensor driver passes readings on, also a line split over two chunks', 
 	SerialPortMock.binding.createPort('/dev/cu.usbmodem-mock');
 	const sensor = await openSensor('/dev/cu.usbmodem-mock', MockEsp);
 	const seen = [];
-	const reading = sensor.read((cm) => {
-		seen.push(cm);
+	const reading = sensor.read((r) => {
+		seen.push(r);
 		if (seen.length === 2) sensor.close();
 	});
-	for (const chunk of ['48.', '20\r\nBUTTON\r\n', '151.00\r\n']) MockEsp.last.port.emitData(chunk);
+	for (const chunk of ['48.', '20\r\nBUTTON\r\n', 'PRESENCE:1\r\n']) MockEsp.last.port.emitData(chunk);
 	await assert.rejects(reading, /closed/);
-	assert.deepEqual(seen, [48.2, 151]);
+	assert.deepEqual(seen, [{ cm: 48.2 }, { near: true }]);
 	SerialPortMock.binding.reset();
 });
 

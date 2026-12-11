@@ -1,12 +1,13 @@
 // ─── Distance sensor (ESP32) ─────────────────────────────────────────────────
-// An ESP32 with an ultrasonic sensor (HC-SR04 type) stands by the wall, facing the room. Its
-// sketch prints one line per reading over USB at 115200 baud, about 10 per second:
+// An ESP32 with an ultrasonic sensor (HC-SR04 type) stands by the wall, facing the room. It
+// prints one line per reading over USB at 115200 baud, in one of two firmwares:
 //
-//   123.45    the distance in cm; 0 = no echo (nothing in range)
-//   BUTTON    its push button was pressed (not used by the wall)
+//   123.45       esp32/touchwall_distance: the distance in cm; 0 = no echo (nothing in range)
+//   PRESENCE:1   Indi's presence firmware: it decides itself; 1 = someone there, 0 = nobody
+//   BUTTON       the push button was pressed (not used by the wall)
 //
-// Like the lidar driver this only reads. Whether someone is near is decided in the page
-// (src/lidar/presence.js), where the threshold is a panel slider.
+// Like the lidar driver this only reads. For distances the page decides whether someone is
+// near (src/lidar/presence.js), where the threshold is a panel slider.
 //
 // Quick hardware check: node bridge/distance.js
 
@@ -16,11 +17,14 @@ const BAUD = 115200;
 const SILENT_MS = 3000; // a line every 0.1-1.1 s (pulseIn waits up to 1 s for an echo): silence = stalled
 const MAX_CM = 1000;    // past any ultrasonic sensor's range: a garbled line, not a reading
 
-// One line from the ESP32 -> distance in cm, or null for anything else (BUTTON, the boot log).
-export function parseDistance(line) {
-	if (!/^\d+(\.\d+)?$/.test(line.trim())) return null;
-	const cm = Number(line);
-	return cm <= MAX_CM ? cm : null;
+// One line from the ESP32 -> { cm } or { near }, or null for anything else (BUTTON, the boot log).
+export function parseLine(line) {
+	const text = line.trim();
+	const presence = /^PRESENCE:([01])$/.exec(text);
+	if (presence) return { near: presence[1] === '1' };
+	if (!/^\d+(\.\d+)?$/.test(text)) return null;
+	const cm = Number(text);
+	return cm <= MAX_CM ? { cm } : null;
 }
 
 // The sensor is the USB serial port that is not the lidar's CP2102N (vendor id 10C4): ESP32
@@ -54,14 +58,14 @@ export async function openSensor(path, SerialPort) {
 	port.on('close', () => fail(new Error('the sensor disconnected')));
 
 	return {
-		// Calls onDistance(cm) for every reading. Never resolves: rejects when the sensor is
-		// unplugged or goes silent.
-		async read(onDistance) {
+		// Calls onReading({ cm } or { near }) for every reading. Never resolves: rejects when
+		// the sensor is unplugged or goes silent.
+		async read(onReading) {
 			let last = Date.now();
 			lines.on('data', (line) => {
 				last = Date.now(); // any line, also BUTTON or the boot log, shows it is alive
-				const cm = parseDistance(line);
-				if (cm !== null) onDistance(cm);
+				const reading = parseLine(line);
+				if (reading) onReading(reading);
 			});
 			while (!failure) {
 				await new Promise((resolve) => {
@@ -93,7 +97,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
 		sensor.close();
 		process.exit(0);
 	}, 5000);
-	await sensor.read((cm) => console.log(`${cm} cm`)).catch((err) => {
+	const show = (r) => console.log('cm' in r ? `${r.cm} cm` : `someone there: ${r.near}`);
+	await sensor.read(show).catch((err) => {
 		console.error(err.message);
 		process.exit(1);
 	});

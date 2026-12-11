@@ -7,8 +7,9 @@
 //                            {"a": [deg, ...], "d": [mm, ...], "port": ..., "fw": ...}
 //                            or {"error": "..."} while the lidar is missing; it retries every 2 s
 //   GET /lidar/distance      Server-Sent Events, one message per reading of the ESP32's
-//                            distance sensor (bridge/distance.js): {"cm": 123.4, "port": ...}
-//                            or {"error": "..."}. Under /lidar/ too, so a remote bridge's
+//                            distance sensor (bridge/distance.js): {"cm": 123.4, "port": ...},
+//                            {"near": true, "port": ...} from a presence firmware, or
+//                            {"error": "..."}. Under /lidar/ too, so a remote bridge's
 //                            proxy carries it.
 //   GET /lidar/calibration   the saved wall calibration (JSON), {} if there is none
 //   PUT /lidar/calibration   save it to bridge/calibration.json
@@ -89,7 +90,7 @@ export function createBridge({ device = '', sensor = '', fake = false, calibrati
 				try {
 					esp = await openSensor(path);
 					if (stopped) break;
-					await esp.read((cm) => distances.publish({ cm, port: path }));
+					await esp.read((reading) => distances.publish({ ...reading, port: path }));
 				} catch (err) {
 					if (!stopped) distances.publish({ error: `${path}: ${err.message}` });
 				} finally {

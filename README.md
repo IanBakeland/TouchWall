@@ -125,14 +125,16 @@ or the mouse demo) the wall cannot see anyone, so it asks whenever it has been q
 
 The ESP32 sketch (`esp32/touchwall_distance/`, open it in the Arduino IDE) prints one line per
 reading over USB at 115 200 baud: the distance in cm
-(`0` = no echo), and `BUTTON` when its button is pressed (ignored). `bridge/distance.js` reads it
+(`0` = no echo), and `BUTTON` when its button is pressed (ignored). Indi's presence firmware
+works too: it prints `PRESENCE:1` / `PRESENCE:0` and decides itself who is near, so then
+*Invite Near* does not apply. `bridge/distance.js` reads it
 and finds it by itself: the USB serial port that is not the lidar's CP2102N. An ESP32 board with a
 CP210x chip looks the same as the lidar; name its port then (`SENSOR=/dev/cu.…`, §5, or `sensor`
 in the app's `settings.json`, §5a). Hardware check: `node bridge/distance.js`.
 
 It goes through the normal touch slots (`src/lidar/presence.js` → `src/wall/invite.js` →
 `touch.setInvite()`), so the shaders know nothing about it. In the **H** panel under Touch:
-*Invite Near (cm)* with the live *Sensor Distance* next to it to set it on site, *Invite After
+*Invite Near (cm)* with the live *Sensor* reading next to it to set it on site, *Invite After
 Touch (s)*, *Invite Position (sensor)* (one ultrasonic sensor cannot tell where along the wall
 someone stands, so the prompt shows where the sensor hangs: 0 = left edge, 1 = right),
 *Invite Size* and *Invite Pull* (0 = only the words, no particles); defaults in
