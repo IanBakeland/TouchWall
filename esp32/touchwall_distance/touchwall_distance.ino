@@ -6,6 +6,11 @@
 //   BUTTON    the push button was pressed (not used by the wall)
 //
 // The LEDs show the distance on the board itself; the wall only uses the serial lines.
+//
+// Board: ESP32-S3 (16 MB flash), on its native USB port, which needs "USB CDC On Boot: Enabled".
+// Upload from the repo root:
+//   arduino-cli compile --upload -p /dev/cu.usbmodem3101 \
+//     -b esp32:esp32:esp32s3:USBMode=hwcdc,CDCOnBoot=cdc,FlashSize=16M esp32/touchwall_distance
 
 #define TRIG_PIN 5
 #define ECHO_PIN 17
