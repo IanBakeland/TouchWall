@@ -3,7 +3,10 @@
 
 import GUI from 'lil-gui';
 
-export function createGui({ field, physics, reveal, connect, concepts, touch, zones, groups, stats, onSeed, onWallSize }) {
+// sensor: the distance sensor's live reading { cm }, if there is one (src/lidar/presence.js)
+export function createGui({
+	field, physics, reveal, connect, concepts, touch, sensor, zones, groups, stats, onSeed, onWallSize,
+}) {
 	const gui = new GUI({ title: 'Materiaalmuur  (H = hide)' });
 	gui.add(stats, 'fps').listen().disable();
 
@@ -101,7 +104,10 @@ export function createGui({ field, physics, reveal, connect, concepts, touch, zo
 	hand.add(touch, 'testTouch').name('Test Touch (T)').listen();
 	hand.add(touch, 'testPosX', -3, 3).name('Test Pos X (m)');
 	hand.add(touch, 'testPosY', -1.25, 1.25).name('Test Pos Y (m)');
-	hand.add(touch, 'inviteAfter', 3, 120, 1).name('Invite After Idle (s)');
+	hand.add(touch, 'inviteAfter', 0, 60, 1).name('Invite After Touch (s)');
+	hand.add(touch, 'inviteNear', 20, 400, 5).name('Invite Near (cm)');
+	if (sensor) hand.add(sensor, 'cm').name('Sensor Distance (cm)').listen().disable();
+	hand.add(touch, 'inviteX', 0, 1).name('Invite Position (sensor)');
 	hand.add(touch, 'inviteScale', 0.5, 3).name('Invite Size');
 	hand.add(touch, 'inviteStrength', 0, 1).name('Invite Pull');
 

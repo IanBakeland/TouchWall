@@ -34,12 +34,13 @@ import {
 } from '../shared/config.js';
 import { createEngine } from './engine.js';
 import { createTouch } from './touch.js';
-import { createInvite, drawInvite } from './invite.js';
+import { createInvite } from './invite.js';
 import { createGui } from './gui.js';
 import { connectPhones } from './phoneLink.js';
 import { wallRoom } from '../shared/phoneApi.js';
 import { createOverlay } from './overlay.js';
 import { createLidar } from '../lidar/lidar.js';
+import { createPresence } from '../lidar/presence.js';
 import { createOps } from '../ops/ops.js';
 import { frameDrawn, ready, recover, startWatchdog } from '../shared/watchdog.js';
 
@@ -100,6 +101,8 @@ async function init() {
 			touch?.setLidar(stage === 'live' ? lidar.touches : []);
 		},
 	});
+	// someone near the wall? (the ESP32 distance sensor, same bridge)
+	const presence = mouseOnly ? null : createPresence({ cfg: touchConfig });
 	const ops = lidar && createOps({
 		lidar,
 		stats,
@@ -162,7 +165,6 @@ async function init() {
 	const fit = params.get('fit') || view.fit;
 
 	touch = createTouch(canvas, touchConfig, () => wall);
-	drawInvite(document.querySelector('.invite-hand'), document.querySelector('.invite-ring'));
 	const invite = createInvite(document.querySelector('#invite'), canvas, touchConfig);
 
 	const overlay = createOverlay({ canvas, camera: wallCam.camera, library, cfg: zoneConfig });
@@ -198,6 +200,7 @@ async function init() {
 		connect: connectConfig,
 		concepts: conceptConfig,
 		touch: touchConfig,
+		sensor: presence?.status,
 		zones: zoneConfig,
 		groups: library.groups,
 		stats,
@@ -248,8 +251,11 @@ async function init() {
 		const phones = zones.update(dt, now / 1000);
 		overlay.update(phones);
 		const slots = touch.update(dt);
+		// Without a distance sensor (mouse mode, unplugged) the wall cannot see anyone: assume
+		// someone is there, so a quiet wall still asks for a touch.
+		const near = !presence?.ok || presence.near;
 		// one frame behind the touches: invisible, and it needs this frame's `touching`
-		touch.setInvite(invite.update(dt, touch.touching, wall));
+		touch.setInvite(invite.update(dt, touch.touching, near, wall));
 		engine.frame({ dt, now: now / 1000, time, slots, phones, wall });
 
 		fpsFrames++;

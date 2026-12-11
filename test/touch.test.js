@@ -133,28 +133,33 @@ test('the invite touch is weak, does not count as touching, and a real touch tak
 	assert.equal(touch.touching, true);
 });
 
-test('the call to touch waits inviteAfter seconds, then 5 s left, 5 s gone, 5 s right, ...', () => {
+test('the call to touch shows to someone near, in front of the sensor, and gives way to a touch', () => {
 	const el = { style: { setProperty() {} } };
 	const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 600, height: 250 }) };
-	const invite = createInvite(el, canvas, { inviteAfter: 15, inviteScale: 1, inviteStrength: 0.3 });
+	const cfg = { inviteAfter: 5, inviteX: 0.25, inviteScale: 1, inviteStrength: 0.3 };
+	const invite = createInvite(el, canvas, cfg);
 	const wall = { x: 6, y: 2.5 };
 	let p;
-	const step = (seconds, touching = false) => {
-		for (let t = 0; t < seconds - 1e-9; t += 1 / 60) p = invite.update(1 / 60, touching, wall);
+	const step = (seconds, near, touching = false) => {
+		for (let t = 0; t < seconds - 1e-9; t += 1 / 60) p = invite.update(1 / 60, touching, near, wall);
 		return p;
 	};
-	assert.equal(step(14.9), null);
-	const left = step(2.6); // 2.5 s into the first appearance: fully in
-	assert.ok(left.x < -1, `left first, got ${left.x}`);
-	assert.ok(Math.abs(left.s - 0.3) < 1e-9, 'full invite strength once faded in');
-	assert.equal(step(1).x, left.x, 'stays put while shown');
-	assert.equal(step(4), null, 'then a pause');
-	assert.ok(step(5).x > 1, 'then on the right');
-	assert.ok(step(10).x < -1, 'then left again');
-	assert.equal(step(0.1, true), null, 'a touch sends it away');
-	assert.equal(step(14), null, 'and it waits the full spell again');
+	assert.equal(step(10, false), null, 'nobody near: nothing');
+	const shown = step(1.1, true); // someone walks up to a quiet wall: at once, faded in after 1 s
+	assert.equal(shown.x, -1.5, 'a quarter across the 6 m wall');
+	assert.ok(Math.abs(shown.s - 0.3) < 1e-9, 'full invite strength once faded in');
+	assert.equal(el.style.opacity, '1.000');
+	assert.equal(step(0.1, true, true), null, 'a touch sends it away');
+	assert.equal(step(4.8, true), null, 'and it waits inviteAfter seconds off the wall');
+	assert.ok(step(1.2, true).s > 0.29, 'then asks again');
+	const leaving = step(0.5, false);
+	assert.ok(leaving.s > 0.1 && leaving.s < 0.2, `fades out when they walk away, got ${leaving.s}`);
+	assert.equal(step(0.6, false), null);
+	assert.equal(el.style.opacity, '0');
+	step(6, true);
 	invite.reset();
 	assert.equal(el.style.opacity, '0');
+	assert.equal(step(1, true), null, 'after leaving the live stage it waits the full spell again');
 });
 
 test('a moving hand gets a smoothed velocity (hand wake), a released slot none', () => {
