@@ -51,6 +51,28 @@ body {
 	pointer-events: none;
 }
 
+/* The call to touch: the instruction in the opened web, in capitals so it stands apart from
+   the innovation words (those are drawn in the web). overlay.js sets the size (the hole) and
+   the opacity. */
+#invite {
+	position: fixed;
+	left: 0;
+	top: 0;
+	display: grid;
+	place-items: center;
+	pointer-events: none;
+	opacity: 0;
+	will-change: transform, opacity;
+}
+
+#invite span {
+	font: 700 1em Helvetica, Arial, sans-serif;
+	text-transform: uppercase;
+	letter-spacing: 0.02em;
+	white-space: nowrap;
+	color: #fff;
+}
+
 /* placed by overlay.js at the top edge of its zone (translate), centred above that point */
 .tag {
 	position: absolute;

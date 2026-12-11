@@ -1,4 +1,5 @@
-// HTML layer on top of the wall: a name tag per phone zone. Not in TouchDesigner; added so
+// HTML layer on top of the wall: a name tag per phone zone, and the call to touch's
+// instruction (invite.js) inside the opened web. Not in TouchDesigner; added so
 // visitors see which zone is theirs. How to join with a phone is on a printed QR code
 // (npm run qr-pdf), not on the wall. The innovation words are drawn on the GPU, as in
 // TouchDesigner (words.wgsl).
@@ -9,11 +10,14 @@
 import * as THREE from 'three/webgpu';
 
 const TAG_MIN_STRENGTH = 0.02; // below this a fading zone hides its tag
+const TEXT = 0.11;             // the call to touch's text height on the wall (m), whatever the hole's size
 
 // cfg = shared zone config, read live: tags sit on the zone's edge (cfg.radius, m),
 // not on top of the formation.
-export function createOverlay({ canvas, camera, library, cfg }) {
+export function createOverlay({ canvas, camera, library, cfg, inviteText }) {
 	const tagLayer = document.querySelector('#tags');
+	const inviteEl = document.querySelector('#invite');
+	inviteEl.firstChild.textContent = inviteText;
 	const point = new THREE.Vector3();
 
 	// one tag per zone slot, created once and reused
@@ -43,6 +47,19 @@ export function createOverlay({ canvas, camera, library, cfg }) {
 			visible = !visible;
 			tagLayer.hidden = !visible;
 			return visible;
+		},
+
+		// Every frame: the call to touch { x, y, r, text } (invite.js) or null, centred on the hole.
+		invite(call) {
+			inviteEl.style.opacity = call ? call.text.toFixed(3) : '0';
+			if (!call?.text) return;
+			const rect = canvas.getBoundingClientRect();
+			const [x, y] = toScreen(call.x, call.y, rect);
+			const m = toScreen(call.x + 1, call.y, rect)[0] - x; // pixels per metre
+			const d = 2 * call.r * m;
+			inviteEl.style.width = inviteEl.style.height = `${d.toFixed(1)}px`;
+			inviteEl.style.fontSize = `${(TEXT * m).toFixed(1)}px`;
+			inviteEl.style.transform = `translate(${(x - d / 2).toFixed(1)}px, ${(y - d / 2).toFixed(1)}px)`;
 		},
 
 		// Every frame: place the tags at their zones (zones drift slowly). Only position and

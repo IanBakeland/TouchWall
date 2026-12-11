@@ -281,6 +281,7 @@ differences; add to this list when you add one.
   sensor sees someone arrive, the web opens for 5 s in front of the sensor. The `open` uniform
   of `particles.wgsl` (x, y, strength, radius) pushes the targets of the particles inside a
   ragged rim out past it, so the springs open the hole and close it again at the particles'
-  own speed; nothing else in the web changes. The instruction inside is one more word for
-  `words.wgsl` (a layer after the concepts in concept_lib), styled like a material's own name.
-  It is not a hand: no material, no bridges.
+  own speed; nothing else in the web changes. The instruction inside is HTML on top
+  (`overlay.js`, `#invite` in `style.css`): Helvetica bold capitals, so it does not read as one more
+  innovation word; those fade while they pass through the hole. It is not a hand: no
+  material, no bridges.

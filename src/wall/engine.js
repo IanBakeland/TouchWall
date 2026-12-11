@@ -11,7 +11,7 @@ import { texture, uniform } from 'three/tsl';
 
 import {
 	concepts as conceptConfig, connect as connectConfig, field, physics, reveal as revealConfig,
-	touch as touchConfig, zones as zoneConfig,
+	zones as zoneConfig,
 } from '../shared/config.js';
 import { fetchColours, fetchConcepts, fetchLibrary } from '../shared/library.js';
 import { createTextTexture, loadCutoutTexture, loadDepthTexture, loadPhotoTexture, THUMB } from './photos.js';
@@ -38,12 +38,8 @@ export async function createEngine({ renderer, count, zoneSlots }) {
 	// name_lib: the short wall names (capitals), for the hidden name inside a material;
 	// the concept names are those short names (innovation_names.csv name_on_wall)
 	const nameTexture = createTextTexture(library.photos.map((p) => (concepts[p.id]?.name ?? p.title).trim().toUpperCase()));
-	// concept_lib: the same names in lower case, for the floating words (words.wgsl), plus
-	// one layer after them: the call to touch's instruction (network.js)
-	const wordTexts = concepts.map((c) => c.name.trim().toLowerCase());
-	// set apart from the material names: regular and spaced out (they are bold and tight), small enough to sit inside the hole
-	wordTexts[concepts.length] = { text: touchConfig.inviteText, size: 30, tracking: 0.08 };
-	const conceptTexture = createTextTexture(wordTexts);
+	// concept_lib: the same names in lower case, for the floating words (words.wgsl)
+	const conceptTexture = createTextTexture(concepts.map((c) => c.name.trim().toLowerCase()));
 
 	const wallCam = createWallCamera();
 	const zones = createZones(library.groups, zoneConfig, zoneSlots);

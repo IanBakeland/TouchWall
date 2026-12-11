@@ -16,14 +16,14 @@
 //   row 4  link k = (strength, 0, 0, 0)                       uLinkB
 //   row 5  word k = (x, y, angle, bend)                       uWA (glsl_words)
 //   row 6  word k = (alpha, concept id, length (m), own)      uWB
-// The call to touch's instruction (invite.js) is drawn as one more word: its text is the
-// layer after the concepts in concept_lib (engine.js).
+// The call to touch's instruction (invite.js) is HTML on top (overlay.js); here the other
+// words only make room for it.
 
 import * as THREE from 'three/webgpu';
 import { MAX_TOUCHES, reveal as revealConfig } from '../shared/config.js';
 import { createMaterials, matchPid } from './materials.js';
 import { createLinks } from './links.js';
-import { createWords, MAX_WORDS } from './words.js';
+import { createWords } from './words.js';
 
 const WIDTH = MAX_TOUCHES;
 const ROWS = 7;
@@ -89,15 +89,11 @@ export function createNetwork({ library, colours, look }) {
 			const mats = materials(hands, now, dt, { releaseTime: cfg.reveal.release, size: S }, choose);
 			const bridges = links(dt, mats, cfg.connect);
 			const floating = words.update({ dt, now, time, hands: mats, phones, wall, cfg });
-			// the instruction takes a free word slot (else the last), styled like a material's name;
-			// the other words fade while they pass through the hole, so it stands alone there
+			// the words fade while they pass through the hole, so the instruction stands alone there
 			if (invite?.text > 0) {
 				for (const w of floating) {
 					if (Math.hypot(w.x - invite.x, w.y - invite.y) < invite.r * 1.5) w.alpha *= 1 - invite.text;
 				}
-				const free = floating.findIndex((w) => w.alpha <= 0);
-				floating[free >= 0 ? free : MAX_WORDS - 1] = { x: invite.x, y: invite.y, ang: 0, bend: 0,
-					alpha: invite.text, concept: library.concepts.length, len: 0, own: 1 };
 			}
 
 			for (let k = 0; k < WIDTH; k++) {

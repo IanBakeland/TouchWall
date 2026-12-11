@@ -78,8 +78,6 @@ export async function loadDepthTexture(photos, folder = PHOTO_FOLDER, size = 512
 // TOP of name_lib (the hidden name inside a material, reveal.wgsl). Long texts shrink so they still fit on one line.
 // Only the coverage is stored, in the red channel (8 bit): 4x less memory than RGBA and the
 // shaders only need "is there a letter here" (textAt() in sim.wgsl). Bottom row first (v up).
-// A text can also be { text, size, tracking }: regular instead of bold, `size` px, `tracking`
-// em between the letters, shrunk to fit (the call to touch's instruction: not in TD).
 export function createTextTexture(texts, width = 1024, height = 64) {
 	const canvas = new OffscreenCanvas(width, height);
 	const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -88,21 +86,10 @@ export function createTextTexture(texts, width = 1024, height = 64) {
 	texts.forEach((text, i) => {
 		ctx.setTransform(1, 0, 0, -1, 0, height); // flip: row 0 = bottom of the text
 		ctx.clearRect(0, 0, width, height);
+		// fontsizex in points = min(30, width / (characters * 0.75)); 1 pt = 4/3 px
+		const pt = Math.min(30, width / Math.max(text.length * 0.75, 1));
+		ctx.font = `bold ${(pt * 4) / 3}px Helvetica, Arial, sans-serif`;
 		ctx.fillStyle = '#fff';
-		if (typeof text === 'object') {
-			const fit = (px) => {
-				ctx.font = `${px}px Helvetica, Arial, sans-serif`;
-				ctx.letterSpacing = `${(text.tracking * px).toFixed(1)}px`;
-				return ctx.measureText(text.text).width;
-			};
-			fit(text.size * Math.min(1, (width * 0.96) / fit(text.size)));
-			text = text.text;
-		} else {
-			// fontsizex in points = min(30, width / (characters * 0.75)); 1 pt = 4/3 px
-			const pt = Math.min(30, width / Math.max(text.length * 0.75, 1));
-			ctx.font = `bold ${(pt * 4) / 3}px Helvetica, Arial, sans-serif`;
-			ctx.letterSpacing = '0px';
-		}
 		ctx.textAlign = 'center';
 		ctx.textBaseline = 'middle';
 		ctx.fillText(text, width / 2, height / 2);

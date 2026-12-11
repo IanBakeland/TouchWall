@@ -119,11 +119,10 @@ People walking past do not know the wall reacts to touch, so the wall asks them.
 with an ultrasonic distance sensor** stands by the wall, facing the room, plugged into the wall
 computer by USB. When someone **arrives** (closer than 150 cm, or the ESP32's own
 `PRESENCE:1`), the web in front of the sensor **tears open** into a ragged hole for **5 s**, and
-**"put your hand on the screen"** appears inside it: drawn like the innovation words, but set
-apart from them (regular and spaced out where they are bold and tight, slowly breathing where they
-only drift, and the other words fade while they pass through the hole). Then the
-hole closes again at the particles' own speed. It comes once per arrival; a real touch closes it
-at once. Without a sensor (unplugged, or the mouse demo) there is no prompt.
+**"put your hand on the screen"** appears inside it in Helvetica capitals, set apart from the innovation
+words (it breathes slowly where they only drift, and they fade while they pass through the
+hole). Then the hole closes again at the particles' own speed. It comes once per arrival; a real
+touch closes it at once. Without a sensor (unplugged, or the mouse demo) there is no prompt.
 
 The ESP32 sketch (`esp32/touchwall_distance/`, open it in the Arduino IDE) prints one line per
 reading over USB at 115 200 baud: the distance in cm
@@ -136,9 +135,9 @@ in the app's `settings.json`, §5a). Hardware check: `node bridge/distance.js`.
 
 `src/lidar/presence.js` → `src/wall/invite.js` (when, where, how open) → `engine.js`: the hole
 is the `open` uniform of `particles.wgsl`, which pushes the particles' targets out of it (so the
-springs open and close it), and the instruction is one more word for `words.wgsl` (its text is the
-layer after the concepts). In the **H** panel under Touch: *Invite Near (cm)* with the live
-*Sensor* reading next to it to set it on site, *Invite Open (s)*, *Invite Position (sensor)* (one
+springs open and close it), and the instruction is HTML on top (`overlay.js`): Helvetica capitals.
+In the **H** panel under Touch: *Invite Near (cm)* with the live *Sensor* reading next to it to
+set it on site, *Invite Open (s)*, *Invite Position (sensor)* (one
 ultrasonic sensor cannot tell where along the wall someone stands, so the hole opens where the
 sensor hangs: 0 = left edge, 1 = right) and *Invite Radius (m)*; defaults in `shared/config.js`
 (`touch.invite*`), where `inviteText` holds the instruction (read at start).
@@ -560,7 +559,7 @@ npm test             # all tests (node:test)
 | `test/pipeline.test.js` | **The fake wall's whole visitor script**, 480 revolutions, through the real pipeline |
 | `test/touch.test.js` | Touch slots: fades, matching, multi-touch, LiDAR coordinates → wall metres, release, hand velocity; the call to touch opens for someone who arrives, once, in front of the sensor, and a touch closes it |
 | `test/zones.test.js` | With a *Product Hold* time a phone's product lets go after it and a new pick shows again; 0 keeps products; subcategories stay; a product has no energy wave |
-| `test/network.test.js` | The TD hand logic on the CPU: the shader hash, `concepts.csv` / `colors.csv`, a material locked per hand, anchored when the hand moves on and freed after it flowed back, a phone product as a hand, the colour match against `colors.csv`, photo crossfades, bridges growing and fading, innovation words (own name above the material, related words from the edges, touching a word, at most 3 ambient words timed to the clouds), one tap keeping its material 7 s, the photo contrast stretch, the call to touch's instruction as a word |
+| `test/network.test.js` | The TD hand logic on the CPU: the shader hash, `concepts.csv` / `colors.csv`, a material locked per hand, anchored when the hand moves on and freed after it flowed back, a phone product as a hand, the colour match against `colors.csv`, photo crossfades, bridges growing and fading, innovation words (own name above the material, related words from the edges, touching a word, at most 3 ambient words timed to the clouds), one tap keeping its material 7 s, the photo contrast stretch |
 | `test/bridge.test.js` | Lidar packet decoding; the driver on serialport's mock port (info, whole revolutions, resync after a stray byte, unplug mid-scan); the ESP32 lines (distance, button, boot log) and its driver (split lines, unplug); fake ray casting, scenes and visitor |
 | `test/hub.test.js`, `zoneSessions.test.js`, `csv.test.js` | Phone server (from ThreeToTouchDesigner); a 7th phone's product pick takes the zone held longest, never one that is only fading out; only a phone showing a product can tilt it, clamped to -100..100 |
 
@@ -635,7 +634,7 @@ src/
     links.js           bridges between hands
     words.js           which innovation words float where
     network.js         the three above → the hand data texture for the shaders
-    overlay.js         HTML on top: phone zone tags
+    overlay.js         HTML on top: phone zone tags, the call to touch's instruction
     compositor.js      grade, words, material layer, halo, bloom, density image
     photos.js          photo, cut-out, depth and text textures
     shaders/           WGSL: sim (shared physics), particles, reveal, words, composite,
