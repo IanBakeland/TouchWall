@@ -251,9 +251,8 @@ async function init() {
 		const phones = zones.update(dt, now / 1000);
 		overlay.update(phones);
 		const slots = touch.update(dt);
-		// Without a distance sensor (mouse mode, unplugged) the wall cannot see anyone: assume
-		// someone is there, so a quiet wall still asks for a touch.
-		const near = !presence?.ok || presence.near;
+		// only when the distance sensor sees someone: no sensor (mouse mode, unplugged) = no prompt
+		const near = presence?.near ?? false;
 		// one frame behind the touches: invisible, and it needs this frame's `touching`
 		touch.setInvite(invite.update(dt, touch.touching, near, wall));
 		engine.frame({ dt, now: now / 1000, time, slots, phones, wall });

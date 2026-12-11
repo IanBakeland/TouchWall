@@ -121,7 +121,7 @@ computer by USB. When someone comes **closer than 150 cm** and nobody touches th
 it, so the particles open into a ring around the words: the wall shows what a touch does before
 anyone tries. The first real touch sends it away at once; if the visitor stays, it asks again
 after **5 s** without a touch, and it fades out when they walk away. Without a sensor (unplugged,
-or the mouse demo) the wall cannot see anyone, so it asks whenever it has been quiet for 5 s.
+or the mouse demo) there is no prompt.
 
 The ESP32 sketch (`esp32/touchwall_distance/`, open it in the Arduino IDE) prints one line per
 reading over USB at 115 200 baud: the distance in cm

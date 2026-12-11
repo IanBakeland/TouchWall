@@ -5,8 +5,7 @@
 //   bridge SSE {cm}   -> `near`: a reading closer than cfg.inviteNear in the last HOLD_MS
 //   bridge SSE {near} -> `near`: the ESP32's own verdict (a presence firmware), until it changes
 //
-// `ok` is false while there is no sensor (unplugged, SENSOR=off, silent): the wall then
-// cannot know, and main.js decides what that means.
+// Without a sensor (unplugged, SENSOR=off, silent) nobody is near: `ok` tells the two apart.
 
 const HOLD_MS = 2000;  // ultrasound misses a person now and then (soft clothes, an angle): bridge the gaps
 const STALE_MS = 3000; // no reading for this long = no sensor (it reads at least once per 1.1 s)
@@ -54,7 +53,8 @@ export function createPresence({ base = 'lidar/', cfg }) {
 			return performance.now() - seenAt < STALE_MS;
 		},
 		get near() {
-			return said || performance.now() - nearAt < HOLD_MS;
+			// a verdict from a sensor that went silent does not count
+			return this.ok && (said || performance.now() - nearAt < HOLD_MS);
 		},
 	};
 }
