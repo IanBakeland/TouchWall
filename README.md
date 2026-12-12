@@ -371,7 +371,8 @@ On a Mac whose Desktop syncs with iCloud, signing fails inside the synced folder
 Finder attributes that `codesign` refuses): build with `-- -c.directories.output=/tmp/touchwall-release`.
 **A release** is built by GitHub Actions (`.github/workflows/release.yml`) on macOS and Windows when
 a version tag is pushed: set the version in `package.json`, commit, then
-`git tag v1.0.0 && git push origin v1.0.0`. The four installers appear under Releases.
+`git tag v1.0.0 && git push origin v1.0.0`. The six installers (wall, portal and launcher, each for
+macOS and Windows) appear under Releases.
 
 ---
 
@@ -427,9 +428,12 @@ release would need, none of which is in this repository:
   once) via `CSC_LINK` / `WIN_CSC_LINK`, or a cloud signing service; `KinectBridge.exe` should be signed
   with it too.
 
-The release workflow (`.github/workflows/release.yml`) still builds only the wall and the portal apps:
-the hallway and the launcher need `KinectBridge.exe`, which needs the Kinect SDK on the Windows build
-machine. Build those two installers on such a PC (and on a Mac), or add the SDK to the workflow first.
+The release workflow (`.github/workflows/release.yml`) builds the launcher for macOS and Windows next
+to the wall and portal apps. On Windows it first builds `KinectBridge.exe` with `kinect-bridge\build.bat`,
+against `Microsoft.Kinect.dll` from Microsoft's NuGet package *Microsoft.Kinect* 2.0.1410.19000 (pinned
+by hash; the Kinect for Windows SDK 2.0 licence applies) instead of an installed SDK. The PC that runs
+the hallway still needs the Kinect for Windows runtime 2.0 (README of `kinect-bridge/`, docs/hallway.md).
+The separate hallway app is not in the release: the launcher contains it.
 
 ## 6. Calibrating the wall
 

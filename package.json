@@ -1,7 +1,7 @@
 {
   "name": "touchwall",
   "productName": "TouchWall",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "private": true,
   "description": "A@W Materiaalmuur with LiDAR touch: the Three.js WebGPU particle wall, steered by touching a real wall",
   "author": "Ian Bakeland",

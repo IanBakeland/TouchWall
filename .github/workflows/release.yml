@@ -1,5 +1,5 @@
-# Builds the two desktop apps (README, Desktop apps) for macOS and Windows and publishes them as a
-# GitHub Release. Runs when a version tag is pushed:
+# Builds the desktop apps (README §5a, §5b: the wall, the portal and the launcher with all three
+# experiences) for macOS and Windows and publishes them as a GitHub Release. Runs when a version tag is pushed:
 #   npm version 1.0.0 --no-git-tag-version   (sets package.json), commit, then
 #   git tag v1.0.0 && git push origin v1.0.0
 # Each app is built on its own operating system (electron-builder: native modules and installers
@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-latest, windows-latest]
-        app: [wall, portal]
+        app: [wall, portal, launcher]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -30,6 +30,26 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # The launcher's hallway needs KinectBridge.exe on Windows (kinect-bridge/, C#), built as
+      # kinect-bridge\build.bat does on a PC, against Microsoft.Kinect.dll from Microsoft's own NuGet
+      # package instead of an installed Kinect for Windows SDK 2.0 (its licence accepted for these
+      # releases). Pinned by hash. build.bat ends with a pause and exits 0 on failure: no input, and
+      # the exe is checked afterwards.
+      - name: Build the Kinect bridge
+        if: matrix.os == 'windows-latest' && matrix.app == 'launcher'
+        shell: pwsh
+        run: |
+          $nupkg = "$env:RUNNER_TEMP\microsoft.kinect.zip"
+          Invoke-WebRequest https://api.nuget.org/v3-flatcontainer/microsoft.kinect/2.0.1410.19000/microsoft.kinect.2.0.1410.19000.nupkg -OutFile $nupkg
+          $hash = (Get-FileHash $nupkg -Algorithm SHA256).Hash
+          if ($hash -ne '04E581E38B6ED51AC7DD9F33773E3E5D22CF3AD18310438015829FB6A035801E') { throw "Microsoft.Kinect package hash $hash" }
+          Expand-Archive $nupkg "$env:RUNNER_TEMP\microsoft.kinect"
+          $sdk = "$env:RUNNER_TEMP\kinect-sdk\"
+          New-Item -ItemType Directory -Force "$sdk\Assemblies" | Out-Null
+          Copy-Item "$env:RUNNER_TEMP\microsoft.kinect\lib\net45\Microsoft.Kinect.dll" "$sdk\Assemblies\"
+          $env:KINECTSDK20_DIR = $sdk
+          cmd /c "kinect-bridge\build.bat < NUL"
+          if (-not (Test-Path kinect-bridge\bin\KinectBridge.exe)) { throw 'KinectBridge.exe was not built' }
       - run: npm run dist:${{ matrix.app }}
       - uses: actions/upload-artifact@v7
         with:
@@ -56,4 +76,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" apps/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "TouchWall $GITHUB_REF_NAME" \
-            --notes "Two desktop apps, each for macOS (Apple Silicon) and Windows (x64): **TouchWall** (the touch wall with its LiDAR) and **TouchWall LED Portal**. Electron apps with watchdogs for stability. Not code signed: see the README, Desktop apps, for the first start."
+            --notes "Desktop apps, each for macOS (Apple Silicon) and Windows (x64): **TouchWall Launcher** (one app with all three experiences: the touch wall, the LED portal and the hallway; README §5b), and the separate **TouchWall** (the touch wall with its LiDAR) and **TouchWall LED Portal**. Electron apps with watchdogs for stability. Not code signed: see the README, Desktop apps, for the first start."
