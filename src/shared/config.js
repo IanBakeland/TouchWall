@@ -5,8 +5,8 @@
 // (page "Zones").
 // The TouchDesigner name is in the comment.
 //
-// This file is imported by the wall, the phone page and the Node server (vite.config.js),
-// so it must stay plain data: no browser APIs.
+// This file is imported by the wall, the LED portal, the phone page and the phone server
+// (server/hub.js, in Node and in the Cloudflare Worker), so it must stay plain data: no browser APIs.
 
 export const field = {
 	numPoints: 400000,     // Numpoints      number of particles (change = page reload)
@@ -57,7 +57,7 @@ export const field = {
 };
 
 // Physics on top of the spring (page "Physics"). Each particle system uses its own share,
-// as the uPhys expressions on its glsl_sim POP do (see the create* calls in main.js).
+// as the uPhys expressions on its glsl_sim POP do (see update() in particles.js and reveal.js).
 export const physics = {
 	flow: 0.25,            // Physflow       fluid flow: curl noise bends every path
 	repulsion: 0.3,        // Physrepulsion  particles push out of crowded spots (web only)

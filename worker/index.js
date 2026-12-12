@@ -13,7 +13,7 @@
 // the wall can steer it. Requests without a valid room never reach a Durable Object.
 //
 //   GET /api/wall?room=                      -> Server-Sent Events, see hub.js
-//   GET /api/select|product|ping?room=&sid=  -> see hub.js
+//   GET /api/select|product|tilt|ping?room=&sid=  -> see hub.js
 // Deploy: npx wrangler deploy (config in wrangler.toml)
 
 import { DurableObject } from 'cloudflare:workers';

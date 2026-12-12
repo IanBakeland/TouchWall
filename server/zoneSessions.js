@@ -112,7 +112,7 @@ export function createZoneSessions({ maxZones, timeout, fade, groupCount, photoG
 			return info(sid);
 		},
 
-		// Keep this phone's zone alive (the phone page pings every 15 s).
+		// Keep this phone's zone alive (the phone page pings every zones.pingInterval s).
 		ping(sid) {
 			if (sessions.has(sid)) touch(sid);
 			return info(sid);
