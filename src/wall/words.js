@@ -104,6 +104,9 @@ export function createWords({ concepts, photos, groups, random = Math.random }) 
 	let view = { W: 6, H: 2.5 };
 	const uniform = (a, b) => a + (b - a) * random();
 	const choice = (list) => list[Math.floor(random() * list.length)];
+	// the words of every photo's title and category, for score(): split once, not per comparison
+	const titleWords = photos.map((p) => `${p.title} ${p.category}`.toUpperCase()
+		.replace(/[^\p{L}\p{N}]/gu, ' ').split(/\s+/));
 
 	// text_concept: Helvetica Bold, lowercase, in a slice that is Concept Text Height tall
 	// (measured: 0.28 slice heights per character)
@@ -114,9 +117,8 @@ export function createWords({ concepts, photos, groups, random = Math.random }) 
 		const p = photos[pid];
 		if (!p) return 0;
 		if (c.id === pid) return -9; // the own name is handled separately
-		const titleWords = `${p.title} ${p.category}`.toUpperCase().replace(/[^\p{L}\p{N}]/gu, ' ').split(/\s+/);
 		let sc = c.groups.has(p.group) ? 1 : 0;
-		for (const k of c.keys) if (titleWords.includes(k)) sc += 1.5;
+		for (const k of c.keys) if (titleWords[pid].includes(k)) sc += 1.5;
 		return sc + 0.01 * ((c.id * 7 + pid * 13) % 17); // stable variety among equals
 	}
 
