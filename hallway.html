@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>TouchWall · A@W hallway</title>
+		<link rel="icon" href="data:," />
+		<link rel="stylesheet" href="/src/hallway/style.css" />
+	</head>
+	<body>
+		<canvas id="gl" role="img" aria-label="Particle wall: product photos as drifting clouds. Walk past and they move with you, stand still and a material forms in front of you."></canvas>
+		<canvas id="overlay"></canvas>
+		<canvas id="kpreview" width="512" height="424"></canvas>
+
+		<div id="panel">
+			<h1>Hallway · A@W</h1>
+			<div id="stats"></div>
+			<div id="msg" role="status"></div>
+			<div id="keys">
+				<kbd>walk</kbd><span>the particles move with you</span>
+				<kbd>stand</kbd><span>a material forms in front of you</span>
+				<kbd>drag</kbd><span>test with the mouse (hold still to gather)</span>
+				<kbd>D</kbd><span>debug: infrared view + movement arrows</span>
+				<kbd>Shift+K</kbd><span>Kinect simulator on/off</span>
+				<kbd>S</kbd><span>sound on/off</span>
+				<kbd>H</kbd><span>hide this panel</span>
+				<kbd>Shift+W</kbd><span>test watchdog recovery</span>
+			</div>
+		</div>
+		<script type="module" src="/src/hallway/main.js"></script>
+	</body>
+</html>
