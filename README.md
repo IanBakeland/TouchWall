@@ -300,16 +300,14 @@ build with `VITE_INPUT=mouse`, like the online demo), `?input=lidar` (force LiDA
 
 ## 5a. Desktop apps (Electron, with watchdogs)
 
-TouchWall also comes as **two desktop apps, for macOS and Windows**: **TouchWall** (the touch wall,
-with the LiDAR bridge built in) and **TouchWall LED Portal** (the portal page, §8a). They are
+TouchWall also comes as a **desktop app for macOS and Windows**, **TouchWall Launcher** (§5b): one
+app with all three experiences, the touch wall (with the LiDAR bridge built in), the LED portal
+(§8a) and the hallway. Download it from **[Releases](https://github.com/IanBakeland/TouchWall/releases)**:
+`TouchWall-Launcher-<version>-mac-arm64.dmg` or `TouchWall-Launcher-Setup-<version>-win-x64.exe`.
+Each experience inside it runs as the app described in this section; they can also be built as
+separate apps (**TouchWall**, **TouchWall LED Portal**, **TouchWall Hallway**, below). They are
 **Electron apps with watchdogs for stability**: an installation runs for days, so the app
 notices a frozen page, a GPU reset or a crash by itself and starts again, without a blank screen.
-Download them from **[Releases](https://github.com/IanBakeland/TouchWall/releases)**:
-
-| File | App |
-|---|---|
-| `TouchWall-<version>-mac-arm64.dmg` / `TouchWall-Setup-<version>-win-x64.exe` | the touch wall |
-| `TouchWall-LED-Portal-<version>-mac-arm64.dmg` / `TouchWall-LED-Portal-Setup-<version>-win-x64.exe` | the LED portal |
 
 No Node.js, browser or terminal is needed: the app serves its own pages and runs the LiDAR bridge
 inside itself, on `127.0.0.1` only (no firewall prompt). It starts full screen and keeps the screen
@@ -371,8 +369,8 @@ On a Mac whose Desktop syncs with iCloud, signing fails inside the synced folder
 Finder attributes that `codesign` refuses): build with `-- -c.directories.output=/tmp/touchwall-release`.
 **A release** is built by GitHub Actions (`.github/workflows/release.yml`) on macOS and Windows when
 a version tag is pushed: set the version in `package.json`, commit, then
-`git tag v1.0.0 && git push origin v1.0.0`. The six installers (wall, portal and launcher, each for
-macOS and Windows) appear under Releases.
+`git tag v1.0.0 && git push origin v1.0.0`. The launcher's two installers (macOS and Windows) appear
+under Releases; the separate apps are built locally only.
 
 ---
 
@@ -428,12 +426,13 @@ release would need, none of which is in this repository:
   once) via `CSC_LINK` / `WIN_CSC_LINK`, or a cloud signing service; `KinectBridge.exe` should be signed
   with it too.
 
-The release workflow (`.github/workflows/release.yml`) builds the launcher for macOS and Windows next
-to the wall and portal apps. On Windows it first builds `KinectBridge.exe` with `kinect-bridge\build.bat`,
+The release workflow (`.github/workflows/release.yml`) builds only the launcher, for macOS and Windows:
+it contains all three experiences. The separate apps of §5a are no longer released (v1.0.x had them);
+build them with `npm run dist:wall` / `dist:portal` / `dist:hallway` if one is needed. On Windows it first builds `KinectBridge.exe` with `kinect-bridge\build.bat`,
 against `Microsoft.Kinect.dll` from Microsoft's NuGet package *Microsoft.Kinect* 2.0.1410.19000 (pinned
 by hash; the Kinect for Windows SDK 2.0 licence applies) instead of an installed SDK. The PC that runs
 the hallway still needs the Kinect for Windows runtime 2.0 (README of `kinect-bridge/`, docs/hallway.md).
-The separate hallway app is not in the release: the launcher contains it.
+
 
 ## 6. Calibrating the wall
 
