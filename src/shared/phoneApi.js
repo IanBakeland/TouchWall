@@ -8,11 +8,7 @@
 
 export const ONLINE = import.meta.env.VITE_PHONE_SERVER || '';
 
-// The phone page the wall's QR code opens (online mode). Default: phone.html next to the wall.
-// TouchWall runs the wall locally (the LiDAR needs this computer), so phones cannot reach it;
-// VITE_PHONE_PAGE points the QR code at a phone page that is online and talks to the same
-// Worker: the A@W visitor site https://ianbakeland.com/AAW_QR_Site/ (see .env).
-export const PHONE_PAGE = import.meta.env.VITE_PHONE_PAGE || 'phone.html';
+// (The phone page the printed QR code opens, VITE_PHONE_PAGE, is read by scripts/qr-pdf.js.)
 
 export function apiUrl(route, params = {}) {
 	return `${ONLINE}api/${route}?${new URLSearchParams(params)}`;
