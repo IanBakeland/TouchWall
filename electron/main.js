@@ -1,7 +1,9 @@
 // ─── TouchWall desktop app: Electron main process ───────────────────────────────────────────
-// One main process, two apps (package.json "build", README "Desktop apps"):
+// One main process, three apps (package.json "build", README "Desktop apps"):
 //   wall     the touch wall (index.html) with the LiDAR bridge inside the app
 //   portal   the LED portal (portal.html), phones only
+//   hallway  the hallway screen (hallway.html), people walking past; on Windows it starts the
+//            Kinect bridge (kinect-bridge/) and keeps it running
 // The app is a kiosk that runs for days. This file keeps it alive:
 //   - serves the built pages (dist/) and the LiDAR bridge on 127.0.0.1, so the page works offline,
 //     WebGPU gets a secure origin and no firewall prompt appears
@@ -11,23 +13,27 @@
 //   - keeps the screen awake, starts full screen, allows one instance only
 // Ported from WindowsKinectProjects (WallDemoKinect/main.js), same watchdog design.
 
-import { app, BrowserWindow, ipcMain, powerSaveBlocker, session } from 'electron';
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { app, BrowserWindow, ipcMain, powerSaveBlocker, session, systemPreferences } from 'electron';
+import { spawn } from 'node:child_process';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { extname, join, normalize } from 'node:path';
+import { dirname, extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url)); // the app folder (inside app.asar when installed)
 const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? null;
 
-// which app: baked into package.json by the portal build (extraMetadata), --app= in development
-const MODE = (arg('app') ?? pkg.touchwallApp) === 'portal' ? 'portal' : 'wall';
-const APP = {
+// which app: baked into package.json by the portal and hallway builds (extraMetadata), --app= in development
+const APPS = {
 	wall: { name: 'TouchWall', page: 'index.html', port: 4180, title: 'TouchWall · A@W Materiaalmuur' },
 	portal: { name: 'TouchWall LED Portal', page: 'portal.html', port: 4190, title: 'TouchWall · A@W LED portal' },
-}[MODE];
+	hallway: { name: 'TouchWall Hallway', page: 'hallway.html', port: 4200, title: 'TouchWall · A@W hallway' },
+};
+const wanted = arg('app') ?? pkg.touchwallApp;
+const MODE = Object.hasOwn(APPS, wanted ?? '') ? wanted : 'wall';
+const APP = APPS[MODE];
 
 // Its own user folder (settings, calibration, logs, the page's localStorage), also with `electron .`
 app.setName(APP.name);
@@ -65,11 +71,17 @@ function log(level, msg, meta) {
 // lidar       wall only: "" auto-detect, "fake", "off", or a serial port (/dev/cu.usbserial-…, COM3)
 // sensor      wall only, the ESP32 distance sensor: "" auto-detect, "off", or a serial port
 // input       wall only: "lidar" or "mouse"
+// kinect      hallway only: "" the Kinect on this PC (Windows: the app starts the bridge), "camera"
+//             (webcam, to test), "sim", "off", or ws://<ip>:8181 (start-bridge-for-other-computer.bat)
+// points      hallway only: particles, 0 = the wall's 400 000 (a slow GPU: 250000)
+// webgl       hallway only: true = the WebGL2 field even where WebGPU works
 // fullscreen  start full screen (F toggles it)
 const SETTINGS_FILE = join(app.getPath('userData'), 'settings.json');
-const DEFAULTS = MODE === 'wall'
-	? { room: '', lidar: '', sensor: '', input: 'lidar', fullscreen: true }
-	: { room: '', fullscreen: true };
+const DEFAULTS = {
+	wall: { room: '', lidar: '', sensor: '', input: 'lidar', fullscreen: true },
+	portal: { room: '', fullscreen: true },
+	hallway: { kinect: '', points: 0, webgl: false, fullscreen: true },
+}[MODE];
 function readSettings() {
 	let saved = {};
 	try {
@@ -81,6 +93,10 @@ function readSettings() {
 	// command line wins (development, a shortcut with arguments)
 	for (const key of Object.keys(DEFAULTS)) if (arg(key) !== null) s[key] = arg(key);
 	s.fullscreen = s.fullscreen === true || s.fullscreen === 'true';
+	if (MODE === 'hallway') {
+		s.webgl = s.webgl === true || s.webgl === 'true';
+		s.points = Math.max(0, Math.floor(Number(s.points)) || 0);
+	}
 	return s;
 }
 const settings = readSettings();
@@ -91,6 +107,8 @@ const TYPES = {
 	'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
 	'.json': 'application/json', '.csv': 'text/csv; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
 	'.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ico': 'image/x-icon',
+	// the hallway's webcam test (MediaPipe): a module, and WebAssembly that compiles while it streams
+	'.mjs': 'text/javascript; charset=utf-8', '.wasm': 'application/wasm',
 };
 
 async function serveFile(req, res) {
@@ -143,7 +161,56 @@ function pageUrl() {
 	const q = new URLSearchParams({ restarts: String(state.restarts) });
 	if (settings.room) q.set('room', settings.room);
 	if (MODE === 'wall' && settings.input === 'mouse') q.set('input', 'mouse');
+	if (MODE === 'hallway') {
+		const kinect = settings.kinect || (process.platform === 'win32' ? `ws://127.0.0.1:${KINECT_PORT}` : 'off');
+		q.set('kinect', kinect);
+		if (gpu.points) q.set('points', String(gpu.points));
+		if (gpu.webgl) q.set('gl', 'webgl');
+	}
 	return `${origin}/${APP.page}?${q}`;
+}
+
+// ─── Hallway: the GPU fallbacks and the Kinect bridge (from WallDemoKinect/main.js) ──────────
+// After a failed WebGPU start the page runs its WebGL2 field until the app restarts; after two GPU
+// failures in a row it gets fewer particles (measured: 400k ≈ 33 fps on an Apple M4, 150k ≈ 44 fps).
+const gpu = { points: MODE === 'hallway' ? settings.points : 0, webgl: MODE === 'hallway' && settings.webgl, failures: 0 };
+function gpuFallback(reason) {
+	if (MODE !== 'hallway') return;
+	if (reason.includes('webgpu-init-failed') && !gpu.webgl) {
+		gpu.webgl = true;
+		log('warn', 'WebGPU failed to start, falling back to WebGL2');
+	}
+	if (!reason.includes('gpu')) return; // webgpu-init-failed, webgpu-device-lost, gpu-process-gone…
+	gpu.failures += 1;
+	if (gpu.failures >= 2 && (gpu.points === 0 || gpu.points > 150000)) {
+		gpu.points = 150000;
+		log('warn', 'falling back to 150k particles after repeated GPU errors');
+	}
+}
+
+// KinectBridge.exe (C#, kinect-bridge/, needs the Kinect for Windows runtime 2.0) on this PC, restarted
+// when it stops. The page connects to it itself (kinect.js); the bridge sends to every client, so a
+// replacement window just connects too.
+const KINECT_PORT = 8181;
+function startKinectBridge() {
+	if (MODE !== 'hallway' || settings.kinect || process.platform !== 'win32' || quitting) return;
+	const exe = [
+		join(process.resourcesPath ?? '', 'kinect-bridge', 'KinectBridge.exe'), // installed app
+		join(ROOT, 'kinect-bridge', 'bin', 'KinectBridge.exe'), // development, after build.bat
+	].find((p) => existsSync(p));
+	if (!exe) return log('error', 'KinectBridge.exe not found (kinect-bridge\\build.bat)');
+	const child = spawn(exe, ['--port', String(KINECT_PORT)], { cwd: dirname(exe), windowsHide: true });
+	log('info', `KinectBridge started (pid ${child.pid})`);
+	const out = (d) => String(d).split(/\r?\n/).filter(Boolean).forEach((l) => log('info', `[KinectBridge] ${l}`));
+	child.stdout.on('data', out);
+	child.stderr.on('data', out);
+	child.on('error', (err) => log('error', `KinectBridge failed to start: ${err.message}`));
+	child.on('exit', (code) => {
+		if (quitting) return;
+		log('warn', `KinectBridge stopped (code ${code}), restarting in 3 s`);
+		setTimeout(startKinectBridge, 3000);
+	});
+	app.on('before-quit', () => child.kill());
 }
 
 // ─── Windows and the seamless swap (watchdog layer 3) ─────────────────────────────────────────
@@ -206,6 +273,7 @@ function restart(reason) {
 	state.lastRestart = now;
 	state.restarts += 1;
 	log('warn', `restart #${state.restarts}`, { reason });
+	gpuFallback(reason);
 
 	const old = active && !active.isDestroyed() ? active : null;
 	const next = createWindow({ show: !old, bounds: old?.getBounds(), fullscreen: old ? old.isFullScreen() : settings.fullscreen });
@@ -263,6 +331,8 @@ ipcMain.on('watchdog:log', (_e, level, message) => log(String(level), `[page] ${
 // ─── Start ────────────────────────────────────────────────────────────────────────────────────
 // Stability on a GPU that runs for days, as WallDemoKinect
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
+// the hallway's sound starts without a click: nobody clicks a hallway screen
+if (MODE === 'hallway') app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
@@ -272,14 +342,19 @@ if (!app.requestSingleInstanceLock()) {
 } else {
 	app.on('second-instance', () => active?.focus());
 	app.whenReady().then(async () => {
-		// no camera, microphone, location…: only full screen
-		session.defaultSession.setPermissionRequestHandler((_wc, permission, done) => done(permission === 'fullscreen'));
-		session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'fullscreen');
+		// no camera, microphone, location…: only full screen, and the camera for the hallway's webcam test
+		const camera = MODE === 'hallway' && settings.kinect === 'camera';
+		const allowed = (permission) => permission === 'fullscreen' || (camera && permission === 'media');
+		session.defaultSession.setPermissionRequestHandler((_wc, permission, done) => done(allowed(permission)));
+		session.defaultSession.setPermissionCheckHandler((_wc, permission) => allowed(permission));
+		// macOS asks once per app before any page may use the camera
+		if (camera && process.platform === 'darwin') systemPreferences.askForMediaAccess('camera').catch(() => {});
 		const blocker = powerSaveBlocker.start('prevent-display-sleep');
 		app.on('before-quit', () => powerSaveBlocker.stop(blocker));
 
 		origin = `http://127.0.0.1:${await startServer()}`;
 		log('info', `${APP.name} ${app.getVersion()} started`, { settings: SETTINGS_FILE });
+		startKinectBridge();
 		active = createWindow({ show: true, fullscreen: settings.fullscreen });
 		state.createdAt = Date.now();
 		watch();
