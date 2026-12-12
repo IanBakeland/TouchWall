@@ -1,6 +1,7 @@
 // ─── Kinect v2 input ────────────────────────────────────────────────────────
 // Where people are (one point per body, up to 6) and, for the debug view, a small infrared image, from the
 // Kinect Bridge (kinect-bridge/, Windows) over a WebSocket (?kinect=ws://host:8181).
+// Without ?kinect: the Kinect on Windows, the webcam elsewhere.
 // ?kinect=sim (or Shift+K) plays simulated people instead, to test everything without a Kinect.
 // ?kinect=camera finds people in a webcam image instead (camera.js, MediaPipe).
 // Message format: see "Bridge messages" in docs/hallway.md. The simulator below must send the same messages.
@@ -43,7 +44,10 @@ export function createKinect(params) {
 	}
 	const parse = text => { try { handle(JSON.parse(text)); } catch (_) {} };
 
-	const param = params.get('kinect') || '';
+	// No ?kinect: the Kinect on Windows (its bridge, kinect-bridge/), the webcam elsewhere: macOS has no
+	// Kinect SDK, so it never tries one.
+	const windows = /^win/i.test(navigator.userAgentData?.platform ?? navigator.platform);
+	const param = params.get('kinect') ?? (windows ? 'ws://127.0.0.1:8181' : 'camera');
 	if (param === 'camera') {
 		// loaded only here: MediaPipe is ~15 MB of WebAssembly that a Kinect wall never needs
 		k.status = 'starting the camera…';
@@ -67,7 +71,7 @@ export function createKinect(params) {
 		connect();
 		send = cmd => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(cmd)); };
 	} else {
-		k.status = 'no-bridge';
+		k.status = 'off'; // ?kinect=off: the mouse and the ambient visitor only
 	}
 
 	k.fresh = now => now - k.lastFrame < 500;

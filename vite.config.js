@@ -33,8 +33,8 @@ function pageLinks() {
 			if (!local) return;
 			console.log(`\n  Touch wall:  ${local}`);
 			console.log(`  LED portal:  ${local}portal.html`);
-			console.log(`  Hallway:     ${local}hallway.html?kinect=camera`
-				+ '  (Kinect: ?kinect=ws://127.0.0.1:8181, simulated people: ?kinect=sim)\n');
+			console.log(`  Hallway:     ${local}hallway.html  (Windows: the Kinect, macOS: the webcam;`
+				+ ' simulated people: ?kinect=sim)\n');
 		};
 	};
 	return { name: 'aw-page-links', configureServer: add, configurePreviewServer: add };
