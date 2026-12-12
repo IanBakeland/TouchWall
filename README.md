@@ -273,7 +273,8 @@ The `LIDAR` environment variable picks the source:
 (`/dev/cu.usbmodem101`), or `off`. With `LIDAR=fake` a fake visitor walks up to it.
 
 The LED portal page is at `/portal.html` on the same server (§8a), the hallway screen at
-`/hallway.html?kinect=camera` ([docs/hallway.md](docs/hallway.md)). `npm start` prints all three links.
+`/hallway.html` (the Kinect on Windows, the webcam on macOS; [docs/hallway.md](docs/hallway.md)). `npm start`
+prints all three links.
 
 URL options: `?input=mouse` (no LiDAR, mouse is the input, for development; the default in a
 build with `VITE_INPUT=mouse`, like the online demo), `?input=lidar` (force LiDAR mode), `?debug`

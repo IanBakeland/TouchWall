@@ -20,37 +20,46 @@ image chain, `src/shared/config.js` for every image value and `src/shared/watchd
 
 | File | What |
 |---|---|
+| `src/hallway/webgpu.js` | the WebGPU field: `createEngine()` with the hallway's hand data; loaded only when the GPU has WebGPU |
 | `src/hallway/network.js` | people → the hand data (same rows as `src/wall/network.js`): a standing person is a hand with a material, a walker only a wake (row 2: wind, `CFG.wakeRadius`) |
 | `src/hallway/people.js` | Kinect bodies → per slot: position on the wall, `wind` (walking) and `gather` (standing) 0..1, the ambient visitor |
 | `src/hallway/kinect.js` | the bridge's WebSocket, the simulator (`?kinect=sim`, Shift+K), or the webcam (`camera.js` + `detector.worker.js`, MediaPipe in `public/hallway/mediapipe/`) |
-| `src/hallway/webgl.js` + `shaders/gl/` | a simpler field for GPUs without WebGPU (wind and a gathered shape, no materials, bridges or bloom) |
+| `src/hallway/webgl.js` + `shaders/gl/` | a simpler field for GPUs without WebGPU (wind and a gathered shape, no materials, bridges or bloom). Only the hallway has this fallback: the touch wall and the portal need WebGPU. Each path loads only its own three.js build |
 | `src/hallway/sound.js` | the sound, settings in `public/hallway/sound.json` (an export of the Data Web sound tool) |
 | `src/hallway/overlay.js` | the debug view (**D**): infrared image, movement arrows, gather rings |
 | `src/hallway/config.js` | the hallway's own values: people, Kinect placement, wake radius, the WebGL2 field |
 | `kinect-bridge/` | `KinectBridge.exe` (C#, Windows): Kinect v2 → people over a WebSocket on port 8181 |
 
-`applyHallway()` (config.js) switches off the words and the hidden names for this page only.
+`applyHallway()` (config.js) switches off the words and the hidden names for this page only, and keeps
+the material particles at 1.2 × the web (`?points=`), as WallDemoKinect did. After its first frames
+the page drops the photo, cut-out and depth pixels from the JS heap (~670 MB, already on the GPU), as
+WallDemoKinect did; the wall and the portal keep theirs.
 
 ## Run
 
 ```bash
-npm start      # prints the link: …/hallway.html?kinect=camera (people from the webcam, any OS)
+npm start      # prints the link …/hallway.html: the Kinect on Windows, the webcam on macOS
 npm run dev    # the same at :5173, reloads on changes
 npm run app:hallway -- --kinect=sim   # the desktop app with simulated people
 ```
 
 | URL parameter | |
 |---|---|
+| (none) | Windows: the Kinect bridge on `ws://127.0.0.1:8181`; macOS and others: the webcam (no Kinect SDK is ever loaded there) |
 | `?kinect=camera` | people from the webcam (MediaPipe, ~8 per second, no depth); the browser asks for the camera once |
 | `?kinect=sim` | simulated people walking past and stopping (also **Shift+K**) |
 | `?kinect=ws://127.0.0.1:8181` | the Kinect bridge (`kinect-bridge\start-bridge.bat`), or another PC's (`start-bridge-for-other-computer.bat` shows its address) |
 | `?points=150000` | fewer particles for a slower GPU |
 | `?gl=webgl` | the WebGL2 field even where WebGPU works |
+| `?kinect=off` | no people input: the mouse and the ambient visitor only |
 | `?debug` | start with the debug view |
 
 Keys: **D** debug view · **S** sound on/off (a browser plays sound only after a click or key) · **H** hide
 the panel · **F** full screen · **Shift+K** simulator · **Shift+W** freeze the loop (tests the watchdog).
 Mouse: drag on the wall to be one more person (moving is wind, holding still is gather).
+After a watchdog restart the page continues where it stopped: the moment in the flow, the debug view,
+the panel and the simulator (localStorage `touchwall_hallway_state`, saved every second). In a browser
+**Shift+W** reloads the page after 3.5 s (the panel then shows `watchdog active (1× recovered)`).
 
 ## Desktop app (`--app=hallway`)
 
@@ -59,7 +68,7 @@ Mouse: drag on the wall to be one more person (moving is wind, holding still is 
 
 | Setting | |
 |---|---|
-| `kinect` | `""` (default) on Windows: the app starts `KinectBridge.exe` and restarts it when it stops; elsewhere no Kinect. `"camera"`, `"sim"`, `"off"`, or `ws://<ip>:8181` for a bridge on another PC |
+| `kinect` | `""` (default) on Windows: the app starts `KinectBridge.exe` and restarts it when it stops; elsewhere `off` for now (the browser page takes the webcam; to be aligned when the desktop apps are worked on). `"camera"`, `"sim"`, `"off"`, or `ws://<ip>:8181` for a bridge on another PC |
 | `points` | particles, 0 = 400 000 |
 | `webgl` | `true` = the WebGL2 field |
 | `fullscreen` | start full screen |
@@ -120,5 +129,7 @@ skeleton tracking locks on (about a second) its SpineMid takes over the same slo
 
 ## Not tested without the hardware
 
-A real Kinect v2 on Windows, the bridge spawned by the app, and the Windows installer. Tested: the
-simulator, the webcam (MediaPipe) and the WebGL2 field in Chromium, and the desktop app on macOS.
+A real Kinect v2 on Windows, the bridge spawned by the app, the Windows installer, and the webcam
+finding a real person (only Chromium's fake camera stream was used). Tested in software: the
+simulator, the mouse, the ambient visitor, the webcam pipeline (MediaPipe loads and runs), the WebGL2
+field, Shift+W recovery with the saved state, in Chromium on macOS.
