@@ -337,3 +337,15 @@ test('while a form crossfades to its next photo, both photos count by their shar
 	const plain = formsAt(0, 0, { ...ctx, time: 0.001 });
 	assert.ok(total <= Math.floor(field.blobs) && plain.every((f) => f.w <= 1), 'shares split a form, never add to it');
 });
+
+test('row 2 carries the wake of every touch: its velocity, its strength and 0.45 m (glsl_sim)', () => {
+	const network = createNetwork({ library: { ...library, concepts }, colours });
+	const netCfg = { field, reveal: revealCfg, connect, concepts: { ...conceptCfg, on: false } };
+	const slots = Array.from({ length: 8 }, (_, k) => ({ x: k - 4, y: 0, s: k / 8, vx: k * 0.1, vy: -0.2, r: 0.45 }));
+	network.update({ dt: 0.1, now: 1, time: 100, slots, phones: [], wall, cfg: netCfg });
+	const d = network.texture.image.data;
+	for (let k = 0; k < 8; k++) {
+		const i = (2 * 8 + k) * 4; // row 2, column k
+		assert.deepEqual([...d.slice(i, i + 4)], [Math.fround(k * 0.1), Math.fround(-0.2), k / 8, Math.fround(0.45)]);
+	}
+});

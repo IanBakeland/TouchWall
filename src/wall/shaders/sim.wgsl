@@ -65,7 +65,9 @@ fn unpackTouches(touchA: mat4x4f, touchB: mat4x4f) -> array<vec4f, 8> {
 //   sim  = (frame time, response speed, damping, orbit strength)
 //   phys = (fluid flow, repulsion, hand wake, time)
 //   view = (camera x, camera y, wall width, wall height), for the density lookups
-//   hands = per-frame hand data (network.js); row 2 = hand velocity (vx, vy) per touch
+//   hands = per-frame hand data (network.js); row 2 = per touch (vx, vy (m/s), wake strength,
+//           wake radius (m)): the touch strength and 0.45 m on the wall (glsl_sim's constant), a
+//           walker's own on the hallway screen (src/hallway/network.js)
 // Returns the new state: column 0 = (position, size), 1 = (velocity, blobW), 2 = colour.
 fn springStep(
 	id: u32, prevP: vec4f, prevV: vec4f, prevC: vec4f,
@@ -144,17 +146,17 @@ fn springStep(
 	// hand wake: a moving hand drags particles along, with turbulence
 	if (phys.z > 0.0) {
 		for (var k = 0; k < MAX_TOUCHES; k++) {
-			let T = touches[k];
-			if (T.z <= 0.001) {
+			let H = textureLoad(hands, vec2i(k, 2), 0);
+			if (H.z <= 0.001) {
 				continue;
 			}
-			let hv = textureLoad(hands, vec2i(k, 2), 0).xy;
+			let hv = H.xy;
 			let sp = length(hv);
 			if (sp < 0.02) {
 				continue;
 			}
-			let d = p.xy - T.xy;
-			let fall = exp(-dot(d, d) / (2.0 * 0.45 * 0.45)) * T.z;
+			let d = p.xy - touches[k].xy;
+			let fall = exp(-dot(d, d) / (2.0 * H.w * H.w)) * H.z;
 			let tw = vec2f(snoise(vec3f(p.xy * 3.0, phys.w * 0.6)), snoise(vec3f(p.xy * 3.0 + 7.0, phys.w * 0.6)));
 			acc += vec3f((hv * 2.5 + tw * sp * 3.0) * fall * phys.z, 0.0);
 			// a fast hand also pushes particles aside (they keep that momentum)

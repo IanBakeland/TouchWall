@@ -34,7 +34,7 @@
 //              in TD + the energy scale (zones.js: calmer for a product, as for a touch)
 //              row 2, x = g: (first photo id, photo count) of group g = uGroups in TD
 //   hands  = per-frame hand data (network.js), read with textureLoad:
-//              row 2 = hand velocity, rows 3 / 4 = the bridges between two people
+//              row 2 = hand velocity and wake, rows 3 / 4 = the bridges between two people
 //   photos = 2D texture array, layer = photo id (photos.csv order)
 //   cut    = the cut-out photos (photos.js, v up): only their alpha is read, to tell the
 //            product from its background (matCol())

@@ -11,7 +11,7 @@
 // is per touch slot (it pairs with the touch uniforms).
 //   row 0  slot k = (x, y, strength, photo id or -1)        uReveal
 //   row 1  slot k = (age (s), rel (s), tilt x, tilt y)        uRevealAge + a phone's tilt (-1..1)
-//   row 2  hand k = (vx, vy, 0, 0) (m/s)                      uTouchV
+//   row 2  hand k = (vx, vy (m/s), wake strength, wake radius (m))  uTouchV + glsl_sim's wake
 //   row 3  link k = (x1, y1, x2, y2)                          uLinkA
 //   row 4  link k = (strength, 0, 0, 0)                       uLinkB
 //   row 5  word k = (x, y, angle, bend)                       uWA (glsl_words)
@@ -30,6 +30,7 @@ const ROWS = 7;
 const NO_HAND = { x: 0, y: 0, s: 0, pid: -1, age: 0, rel: 0 };
 const PUSH_RIM = 1.45;  // the call to touch's ragged rim reaches out to this x its radius (particles.wgsl)
 const PUSH_EASE = 0.5;  // seconds: time constant of a material moving aside, about the web's springs
+const WAKE_RADIUS = 0.45; // m: the spread of a hand's wake, a constant in glsl_sim (sim.wgsl reads it here)
 
 // library = { photos, groups, concepts }, colours = colors.csv rows (the products' own
 // colours), look = { photos, cuts, size }: photo thumbnails (photos.js), for the colour the
@@ -131,7 +132,8 @@ export function createNetwork({ library, colours, look }) {
 				const h = mats[k] ?? NO_HAND;
 				set(0, k, [h.x, h.y, h.s, h.pid]);
 				set(1, k, [h.age, h.rel, h.tx ?? 0, h.ty ?? 0]);
-				set(2, k, [slots[k].vx, slots[k].vy, 0, 0]); // per touch slot: the wake in sim.wgsl
+				// per touch slot: the wake in sim.wgsl, as strong as the touch
+				set(2, k, [slots[k].vx, slots[k].vy, slots[k].s, WAKE_RADIUS]);
 			}
 			bridges.forEach((L, k) => {
 				set(3, k, L.pos);
