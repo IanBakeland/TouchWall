@@ -15,12 +15,15 @@
     "preview": "vite preview",
     "test": "node --test \"test/*.test.js\"",
     "qr-pdf": "node scripts/qr-pdf.js",
+    "app": "vite build && electron electron/launcher.js",
     "app:wall": "vite build && electron . --app=wall",
     "app:portal": "vite build && electron . --app=portal",
     "app:hallway": "vite build && electron . --app=hallway",
     "dist:wall": "vite build && electron-builder --publish never",
     "dist:portal": "vite build && electron-builder --publish never --config electron/builder-portal.cjs",
-    "dist:hallway": "vite build && electron-builder --publish never --config electron/builder-hallway.cjs"
+    "dist:hallway": "vite build && electron-builder --publish never --config electron/builder-hallway.cjs",
+    "dist:launcher": "vite build && electron-builder --publish never --config electron/builder-launcher.cjs",
+    "launcher-icon": "electron scripts/launcher-icon.js"
   },
   "dependencies": {
     "serialport": "13.0.0"

@@ -1,0 +1,121 @@
+/* TouchWall Launcher: the ARCHITECT@WORK identity (brand book 2024; DESIGN.md, Launcher):
+   black and white, Helvetica, everything aligned left, one accent (Belgium blue), 8/5 visuals. */
+:root {
+	--black: #000000;
+	--white: #ffffff;
+	--muted: #8c8c8c;
+	--line: #2a2a2a;
+	--accent: #0072b6;   /* Belgium blue, as the wall's operator screens */
+	--problem: #e0523a;  /* as the wall's operator screens */
+	--unit: 8px;
+	font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+	color: var(--white);
+	background: var(--black);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+	min-height: 100vh;
+	display: grid;
+	grid-template-rows: auto 1fr auto;
+	padding: calc(var(--unit) * 5) calc(var(--unit) * 7);
+	gap: calc(var(--unit) * 5);
+	-webkit-user-select: none;
+	user-select: none;
+	cursor: default;
+}
+
+header, footer { display: flex; justify-content: space-between; align-items: flex-start; }
+
+/* the logo is typographic: Helvetica bold, two lines, fixed leading, left aligned */
+.logo { font-weight: 700; font-size: 20px; line-height: 0.95; letter-spacing: 0.01em; }
+.product, footer { font-size: 13px; color: var(--muted); }
+.product { letter-spacing: 0.08em; text-transform: uppercase; }
+
+main { display: flex; flex-direction: column; gap: calc(var(--unit) * 4); }
+
+h1 { font-weight: 300; font-size: clamp(32px, 4vw, 56px); line-height: 1.05; letter-spacing: -0.01em; }
+
+.experiences {
+	list-style: none;
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: calc(var(--unit) * 4);
+}
+
+.experience { display: flex; flex-direction: column; gap: calc(var(--unit) * 1.5); }
+
+.experience img {
+	/* the brand's card ratio; narrower in a low window, so the state and errors below stay in view */
+	width: min(100%, 26vh * 1.6);
+	aspect-ratio: 8 / 5;
+	object-fit: cover;
+	background: #0b0b0b;
+	display: block;
+	margin-bottom: var(--unit);
+}
+
+.meta {
+	display: flex;
+	justify-content: space-between;
+	font-size: 12px;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--muted);
+	border-top: 1px solid var(--line);
+	padding-top: calc(var(--unit) * 1.5);
+}
+
+.experience h2 { font-weight: 700; font-size: 24px; line-height: 1.1; }
+.experience p { font-size: 15px; line-height: 1.45; color: var(--muted); max-width: 36em; flex: 1; }
+
+button {
+	font: inherit;
+	font-size: 14px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	color: var(--white);
+	background: transparent;
+	border: 1px solid var(--white);
+	padding: calc(var(--unit) * 1.5) calc(var(--unit) * 3);
+	align-self: flex-start;
+	cursor: pointer;
+	border-radius: 0;
+}
+button:hover:not(:disabled) { background: var(--white); color: var(--black); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+button:disabled { border-color: var(--line); color: var(--muted); cursor: default; }
+
+.experience.current .start { background: var(--accent); border-color: var(--accent); color: var(--white); }
+.experience.current .meta { border-top-color: var(--accent); }
+
+.status, .error {
+	display: flex;
+	align-items: center;
+	gap: calc(var(--unit) * 3);
+	border-top: 1px solid var(--accent);
+	padding-top: calc(var(--unit) * 2);
+	font-size: 15px;
+}
+.status[hidden], .error[hidden] { display: none; }
+
+.error { flex-direction: column; align-items: flex-start; border-top-color: var(--problem); gap: calc(var(--unit) * 1.5); }
+.error h2 { font-size: 15px; font-weight: 700; color: var(--problem); }
+.error pre {
+	font: inherit;
+	font-size: 14px;
+	line-height: 1.45;
+	white-space: pre-wrap;
+	color: var(--white);
+	max-height: 6.5em;
+	overflow: auto;
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+@media (max-width: 1100px) {
+	.experiences { grid-template-columns: 1fr; }
+	.experience { display: grid; grid-template-columns: 240px 1fr; column-gap: calc(var(--unit) * 3); }
+	.experience img { grid-row: span 4; margin: 0; }
+}

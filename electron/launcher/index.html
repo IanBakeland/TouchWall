@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'">
+	<title>TouchWall Launcher</title>
+	<link rel="stylesheet" href="launcher.css">
+</head>
+<body>
+	<header>
+		<div class="logo" aria-label="ARCHITECT@WORK">ARCHITECT<br>@WORK</div>
+		<div class="product">TouchWall</div>
+	</header>
+
+	<main>
+		<h1>Choose an experience</h1>
+		<ol id="experiences" class="experiences"></ol>
+		<section id="status" class="status" hidden aria-live="polite">
+			<p id="status-text"></p>
+			<button id="stop" type="button">Stop</button>
+		</section>
+		<section id="error" class="error" hidden role="alert">
+			<h2 id="error-title">Could not start</h2>
+			<pre id="error-text"></pre>
+			<button id="error-folder" type="button">Open its settings and logs</button>
+		</section>
+	</main>
+
+	<footer>
+		<span>architect meets innovations</span>
+		<span id="hint"></span>
+	</footer>
+
+	<template id="card">
+		<li class="experience">
+			<img alt="">
+			<div class="meta"><span class="number"></span><span class="input"></span></div>
+			<h2></h2>
+			<p></p>
+			<button type="button" class="start">Start</button>
+		</li>
+	</template>
+	<script src="launcher.js"></script>
+</body>
+</html>
