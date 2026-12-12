@@ -1,4 +1,4 @@
-// ─── TouchWall Launcher: one desktop app for the three experiences ────────────────────────────
+// ─── Architect@Work Experience: one desktop app for the three experiences ────────────────────
 // A layer around the existing apps, not a rewrite of them. This process shows the choice (launcher/)
 // and starts each experience as its own child process running the unchanged electron/main.js
 // (`--app=wall|portal|hallway`), exactly as the separate apps run it: its own window, watchdog,
@@ -67,8 +67,8 @@ function runLauncher() {
 	const STOP_MS = 6000; // a quit that takes longer than this: the process is ended by force
 	const SHORTCUT = 'CommandOrControl+Shift+L'; // back to the launcher from a running experience
 
-	app.setName('TouchWall Launcher');
-	app.setPath('userData', join(app.getPath('appData'), 'TouchWall Launcher'));
+	app.setName('Architect@Work Experience');
+	app.setPath('userData', join(app.getPath('appData'), 'Architect@Work Experience'));
 	const LAUNCHER = fileURLToPath(import.meta.url);
 	const UI = fileURLToPath(new URL('launcher/', import.meta.url));
 
@@ -212,7 +212,7 @@ function runLauncher() {
 			minHeight: 640,
 			backgroundColor: '#000000',
 			autoHideMenuBar: true,
-			title: 'TouchWall Launcher',
+			title: 'Architect@Work Experience',
 			icon: join(UI, 'icon.png'), // Windows and Linux; macOS takes the app bundle's icon
 			webPreferences: {
 				preload: join(UI, 'preload.cjs'),
@@ -263,7 +263,7 @@ function runLauncher() {
 		// the launcher page asks for nothing: no camera, microphone, notifications…
 		session.defaultSession.setPermissionRequestHandler((_wc, _permission, done) => done(false));
 		if (!app.isPackaged) app.dock?.setIcon(join(UI, 'icon.png')); // packaged: the bundle's icon.icns
-		log('info', `TouchWall Launcher ${app.getVersion()} started`);
+		log('info', `Architect@Work Experience ${app.getVersion()} started`);
 		createWindow();
 		if (autostart) {
 			const result = start(autostart);

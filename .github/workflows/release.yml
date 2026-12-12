@@ -1,4 +1,4 @@
-# Builds the desktop app, TouchWall Launcher (README §5b: one app with all three experiences, the
+# Builds the desktop app, Architect@Work Experience (README §5b: one app with all three experiences, the
 # wall, the portal and the hallway), for macOS and Windows and publishes it as a GitHub Release. The
 # separate wall, portal and hallway apps are still built locally (npm run dist:wall …), not released. Runs when a version tag is pushed:
 #   npm version 1.0.0 --no-git-tag-version   (sets package.json), commit, then
@@ -76,5 +76,5 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" apps/* \
             --repo "$GITHUB_REPOSITORY" \
-            --title "TouchWall $GITHUB_REF_NAME" \
-            --notes "**TouchWall Launcher** for macOS (Apple Silicon) and Windows (x64): one app with all three experiences, the touch wall (LiDAR), the LED portal and the hallway (Kinect on Windows, webcam on macOS); README §5b. Electron, with watchdogs for stability. Not code signed: see the README, Desktop apps, for the first start."
+            --title "Architect@Work Experience $GITHUB_REF_NAME" \
+            --notes "**Architect@Work Experience** for macOS (Apple Silicon) and Windows (x64): one app with all three experiences, the touch wall (LiDAR), the LED portal and the hallway (Kinect on Windows, webcam on macOS); README §5b. Electron, with watchdogs for stability. Not code signed: see the README, Desktop apps, for the first start."

@@ -1,4 +1,4 @@
-# AGENTS.md — TouchWall
+# AGENTS.md — Architect@Work Experience
 
 Instructions for AI coding agents (Claude Code reads this through `CLAUDE.md`) and for
 anyone changing the code. Read [README.md](README.md) and [DESIGN.md](DESIGN.md) first.

@@ -1,6 +1,11 @@
-# TouchWall
+# Architect@Work Experience
 
-A wall you can touch. **400 000 particles** form drifting clouds of building-material photos
+Three interactive experiences for ARCHITECT@WORK, built on one particle wall of building-material
+photos (the A@W Materiaalmuur), together in one desktop app for macOS and Windows (§5b): the
+**TouchWall**, the **LED portal** and the **hallway screen**. This repository was called *TouchWall*
+until the portal and the hallway joined it; the touch wall keeps that name.
+
+**The TouchWall** (`index.html`): a wall you can touch. **400 000 particles** form drifting clouds of building-material photos
 (the A@W Materiaalmuur). A **LiDAR** at the top of the wall feels where visitors put their
 hands, and the material under each hand gathers into a sharp product shape, then dissolves
 again when they let go. Visitors can also pick a category on their **phone** via a QR code.
@@ -17,9 +22,9 @@ touchable; its own printed QR code lets phones choose its materials.
 wall for a hallway, steered by people walking past (a Kinect v2, or a webcam to test): walking
 leaves a wake, standing still forms a material. From WindowsKinectProjects' WallDemoKinect.
 
-**Online demo:** https://ianbakeland.com/TouchWall/ (WebGPU browser needed). A web page cannot
+**Online demo:** https://ianbakeland.com/ArchitectAtWork-Experience/ (WebGPU browser needed). A web page cannot
 reach a LiDAR, so the demo uses the mouse or a finger on the screen instead; the real
-installation runs locally (§5), or as a **desktop app for macOS and Windows** (§5a).
+installation runs locally (§5), or as the **desktop app Architect@Work Experience** for macOS and Windows (§5b).
 
 This project combines two earlier prototypes into one installation:
 
@@ -235,7 +240,7 @@ Node driver was ported from, line by line.
 ## 4. Install
 
 ```bash
-git clone https://github.com/IanBakeland/TouchWall.git
+git clone https://github.com/IanBakeland/ArchitectAtWork-Experience.git
 cd TouchWall
 npm install
 ```
@@ -300,10 +305,10 @@ build with `VITE_INPUT=mouse`, like the online demo), `?input=lidar` (force LiDA
 
 ## 5a. Desktop apps (Electron, with watchdogs)
 
-TouchWall also comes as a **desktop app for macOS and Windows**, **TouchWall Launcher** (§5b): one
+The project comes as a **desktop app for macOS and Windows**, **Architect@Work Experience** (§5b): one
 app with all three experiences, the touch wall (with the LiDAR bridge built in), the LED portal
-(§8a) and the hallway. Download it from **[Releases](https://github.com/IanBakeland/TouchWall/releases)**:
-`TouchWall-Launcher-<version>-mac-arm64.dmg` or `TouchWall-Launcher-Setup-<version>-win-x64.exe`.
+(§8a) and the hallway. Download it from **[Releases](https://github.com/IanBakeland/ArchitectAtWork-Experience/releases)**:
+`Architect-at-Work-Experience-<version>-mac-arm64.dmg` or `Architect-at-Work-Experience-Setup-<version>-win-x64.exe`.
 Each experience inside it runs as the app described in this section; they can also be built as
 separate apps (**TouchWall**, **TouchWall LED Portal**, **TouchWall Hallway**, below). They are
 **Electron apps with watchdogs for stability**: an installation runs for days, so the app
@@ -374,9 +379,9 @@ under Releases; the separate apps are built locally only.
 
 ---
 
-## 5b. The launcher: one app for all three
+## 5b. Architect@Work Experience: one app for all three
 
-**TouchWall Launcher** is one desktop app with a selection screen for the three experiences:
+**Architect@Work Experience** is one desktop app with a selection screen for the three experiences:
 **TouchWall** (the touch wall and its LiDAR), **Portal** (the LED portal) and **Hallway** (people
 walking past: the Kinect v2 on Windows, the webcam on macOS; [docs/hallway.md](docs/hallway.md)).
 Choose one (click, or **1**, **2**, **3**); it starts full screen and the launcher steps aside.
@@ -396,7 +401,7 @@ the same user folders), as a separate process of the launcher. So:
 - **Crashes.** An experience that stops unexpectedly is started again, up to 3 times within a minute;
   then the launcher shows the error, the last lines of its log and a button to its settings and logs.
   Page freezes and GPU resets are handled inside the experience by its own watchdog (§5a).
-- **Unattended start.** `settings.json` in the launcher's user folder (`TouchWall Launcher/`):
+- **Unattended start.** `settings.json` in the launcher's user folder (`Architect@Work Experience/`):
   `{"start": "wall"}` starts that experience by itself after a reboot; `""` (default) waits for a choice.
   The launcher's own log is `logs/launcher.log` there.
 
@@ -405,14 +410,14 @@ Arguments for the experiences can be given to the launcher, e.g.
 
 ```bash
 npm run app             # build the pages and run the launcher (development)
-npm run dist:launcher   # its installer in release/ (TouchWall-Launcher-<version>-mac-arm64.dmg, or -Setup-…exe)
+npm run dist:launcher   # its installer in release/ (Architect-at-Work-Experience-<version>-mac-arm64.dmg, or -Setup-…exe)
 npm run launcher-icon   # re-render the icon (electron/launcher/icon.svg) to png, icns and ico, on a Mac
 ```
 
 **Windows with the Kinect:** run `kinect-bridge\build.bat` on the build PC first (Kinect for Windows
 SDK 2.0), as for the hallway app; the bridge goes into the installer. Without it the installer still
 builds, and the hallway reports that the bridge is missing. **macOS:** the first time the hallway runs,
-macOS asks whether *TouchWall Launcher* may use the camera.
+macOS asks whether *Architect@Work Experience* may use the camera.
 
 **Signing and notarisation are not done**, as for the other apps (§5a, first start). What a signed
 release would need, none of which is in this repository:
@@ -488,7 +493,7 @@ gone, the wall keeps running without zones, and the other way round.
   [AAW_QR_Site](https://github.com/IanBakeland/AAW_QR_Site)), which talks to the same Worker:
   a subcategory tag or chip there forms that subcategory in the visitor's zone, opening an
   innovation forms that product, **All** leaves the wall. TouchWall's own `phone.html` stays
-  online at `https://ianbakeland.com/TouchWall/phone.html` and works with the same rooms. Phones on any Wi-Fi or on 4G / 5G can join; the wall computer needs
+  online at `https://ianbakeland.com/ArchitectAtWork-Experience/phone.html` and works with the same rooms. Phones on any Wi-Fi or on 4G / 5G can join; the wall computer needs
   internet for this. The QR code is **not on the wall**: based on feedback from user
   testing it will be printed and placed next to the wall, so the projected image has nothing
   on top of it. The wall therefore needs a fixed room code (below). Without one, the wall gets a random room code (kept
@@ -537,7 +542,7 @@ Keep in mind:
 
 **Online demo (GitHub Pages):** `.github/workflows/pages.yml` builds the wall with
 `VITE_INPUT=mouse` and the same Worker address on every push to `main` and publishes it at
-https://ianbakeland.com/TouchWall/ (GitHub serves project pages under the account's custom
+https://ianbakeland.com/ArchitectAtWork-Experience/ (GitHub serves project pages under the account's custom
 domain). Vite reads the committed `.env` for that build too, so the demo's QR code also opens
 the visitor site, talking to the same Worker.
 

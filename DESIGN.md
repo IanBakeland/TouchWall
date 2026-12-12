@@ -193,7 +193,7 @@ view near the bottom, and key hints at the bottom.
 
 ## 8a. The launcher (desktop app)
 
-The selection screen of **TouchWall Launcher** (`electron/launcher/`): an operator chooses which
+The selection screen of **Architect@Work Experience** (`electron/launcher/`): an operator chooses which
 experience this computer shows. It is a tool, not an attraction, so it uses the ARCHITECT@WORK
 identity at its plainest (brand book 2024) and nothing of the particle look.
 
