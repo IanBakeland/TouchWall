@@ -18,6 +18,7 @@ import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { connect } from 'node:net';
 import { dirname, extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -71,8 +72,8 @@ function log(level, msg, meta) {
 // lidar       wall only: "" auto-detect, "fake", "off", or a serial port (/dev/cu.usbserial-…, COM3)
 // sensor      wall only, the ESP32 distance sensor: "" auto-detect, "off", or a serial port
 // input       wall only: "lidar" or "mouse"
-// kinect      hallway only: "" the Kinect on this PC (Windows: the app starts the bridge), "camera"
-//             (webcam, to test), "sim", "off", or ws://<ip>:8181 (start-bridge-for-other-computer.bat)
+// kinect      hallway only: "" by platform (Windows: the Kinect on this PC, the app starts its bridge;
+//             macOS: the webcam), "camera", "sim", "off", or ws://<ip>:8181 (start-bridge-for-other-computer.bat)
 // points      hallway only: particles, 0 = the wall's 400 000 (a slow GPU: 250000)
 // webgl       hallway only: true = the WebGL2 field even where WebGPU works
 // fullscreen  start full screen (F toggles it)
@@ -162,8 +163,8 @@ function pageUrl() {
 	if (settings.room) q.set('room', settings.room);
 	if (MODE === 'wall' && settings.input === 'mouse') q.set('input', 'mouse');
 	if (MODE === 'hallway') {
-		const kinect = settings.kinect || (process.platform === 'win32' ? `ws://127.0.0.1:${KINECT_PORT}` : 'off');
-		q.set('kinect', kinect);
+		// empty: the page picks by platform (src/hallway/tracking.js), the same ws://127.0.0.1:8181 on Windows
+		if (settings.kinect) q.set('kinect', settings.kinect);
 		if (gpu.points) q.set('points', String(gpu.points));
 		if (gpu.webgl) q.set('gl', 'webgl');
 	}
@@ -194,6 +195,17 @@ function gpuFallback(reason) {
 const KINECT_PORT = 8181;
 function startKinectBridge() {
 	if (MODE !== 'hallway' || settings.kinect || process.platform !== 'win32' || quitting) return;
+	// One bridge per PC: a second one could not take the port and would crash every 3 s. One already
+	// running (start-bridge.bat, another copy of the app) serves this page too; look again later.
+	const probe = connect(KINECT_PORT, '127.0.0.1');
+	probe.once('connect', () => {
+		probe.destroy();
+		log('info', `a Kinect bridge already listens on ${KINECT_PORT}, using it`);
+		setTimeout(startKinectBridge, 10000);
+	});
+	probe.once('error', () => spawnKinectBridge());
+}
+function spawnKinectBridge() {
 	const exe = [
 		join(process.resourcesPath ?? '', 'kinect-bridge', 'KinectBridge.exe'), // installed app
 		join(ROOT, 'kinect-bridge', 'bin', 'KinectBridge.exe'), // development, after build.bat
@@ -342,8 +354,10 @@ if (!app.requestSingleInstanceLock()) {
 } else {
 	app.on('second-instance', () => active?.focus());
 	app.whenReady().then(async () => {
-		// no camera, microphone, location…: only full screen, and the camera for the hallway's webcam test
-		const camera = MODE === 'hallway' && settings.kinect === 'camera';
+		// no camera, microphone, location…: only full screen, and the camera for the hallway's webcam
+		// (?kinect=camera, and by default everywhere but Windows: src/hallway/tracking.js)
+		const webcam = settings.kinect === 'camera' || (settings.kinect === '' && process.platform !== 'win32');
+		const camera = MODE === 'hallway' && webcam;
 		const allowed = (permission) => permission === 'fullscreen' || (camera && permission === 'media');
 		session.defaultSession.setPermissionRequestHandler((_wc, permission, done) => done(allowed(permission)));
 		session.defaultSession.setPermissionCheckHandler((_wc, permission) => allowed(permission));

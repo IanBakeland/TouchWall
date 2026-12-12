@@ -10,7 +10,13 @@ module.exports = {
 	appId: 'com.ianbakeland.touchwall.hallway',
 	extraMetadata: { touchwallApp: 'hallway' },
 	files: build.files.filter((f) => !f.startsWith('!dist/hallway')),
-	mac: { ...build.mac, artifactName: 'TouchWall-Hallway-${version}-mac-${arch}.${ext}' },
+	mac: {
+		...build.mac,
+		artifactName: 'TouchWall-Hallway-${version}-mac-${arch}.${ext}',
+		// macOS shows this when the webcam (the hallway's input on a Mac) is first asked for; without it the
+		// system refuses the camera to the app
+		extendInfo: { NSCameraUsageDescription: 'The hallway screen sees people walking past with the camera.' },
+	},
 	win: {
 		...build.win,
 		extraResources: [{ from: 'kinect-bridge/bin', to: 'kinect-bridge', filter: ['**/*', '!*.pdb', '!*.xml'] }],
