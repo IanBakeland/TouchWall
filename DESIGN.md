@@ -191,6 +191,42 @@ view near the bottom, and key hints at the bottom.
 - **Offline dot**: in live mode, when the LiDAR has been unavailable for 5 s, a small
   pulsing blue dot appears bottom right. A passing operator notices it; visitors see a dot.
 
+## 8a. The launcher (desktop app)
+
+The selection screen of **TouchWall Launcher** (`electron/launcher/`): an operator chooses which
+experience this computer shows. It is a tool, not an attraction, so it uses the ARCHITECT@WORK
+identity at its plainest (brand book 2024) and nothing of the particle look.
+
+- **Colour:** black `#000000` background, white `#FFFFFF` text, `#8C8C8C` for descriptions and labels,
+  `#2A2A2A` hairlines. One accent, Belgium blue `#0072B6` (as the operator screens): the chosen
+  experience while it starts, the focus ring. Errors in `#E0523A` (operator status). No gradients,
+  shadows, glass or transparency; the brand combines black and white with one colour at a time.
+- **Typography:** Helvetica (`'Helvetica Neue', Helvetica, Arial`). The A@W logo is typographic: bold,
+  capitals, two lines with tight fixed leading, left aligned, top left. Title *Choose an experience* in
+  Light at 32–56 px (scales with the window). Experience names Bold 24 px; descriptions Regular 15 px
+  (line height 1.45); labels 12–13 px capitals with 0.08 em tracking. The tagline *architect meets
+  innovations* in the footer, lower case as in the brand book.
+- **Layout and spacing:** everything aligned left on an 8 px unit; page margins 40 × 56 px; three equal
+  columns with 32 px gaps (one column, visual beside the text, under 1100 px). Each experience: a
+  visual in the brand's **8 / 5** ratio (its stacked-cards proportion), a hairline with the number
+  (01–03) and its input (LiDAR + distance sensor, Phones, Kinect v2 or Webcam), the name, two lines of
+  text and one button. No cards with borders or backgrounds: the hairline and the image make the group.
+- **Visuals:** a still of each experience itself (`wall.jpg`, `portal.jpg`, `hallway.jpg`, 800 × 500),
+  taken from the running pages; no illustrations.
+- **Components:** one button style: a 1 px white outline, square corners, bold label; hover fills it
+  white with black text; disabled grey while an experience runs; the one starting turns blue with
+  *Starting…*. Below the columns a status line (*Hallway is starting… ⌘ ⇧ L returns here.* + **Stop**)
+  under a blue hairline, or an error under a red one: what happened, the experience's last log lines and
+  **Open its settings and logs**.
+- **Interaction:** click or **1 · 2 · 3** starts; the launcher hides once the experience has drawn its
+  first frame and comes back when it ends (closed, **⌘/Ctrl + Shift + L**, or failed). One experience at
+  a time: the other buttons are disabled meanwhile. **F11** full screen. No animation or transitions:
+  the state changes, the screen says so.
+- **Icon** (`electron/launcher/icon.svg`, rendered by `npm run launcher-icon`): the A@W symbol ("A" over
+  "@W", bold, left aligned) in white on black, over three bars for the three experiences, the third in
+  Belgium blue. A rounded square on the macOS icon grid (824 of 1024 px); `.icns`, `.ico` (16–256 px)
+  and a 1024 px `.png` (window icon) come from the same drawing. The separate apps keep Electron's icon.
+
 ## 9. Public-facing interface
 
 In live mode visitors see only the particle wall and the phone zone tags (the QR code is

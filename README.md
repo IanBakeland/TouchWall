@@ -375,6 +375,62 @@ a version tag is pushed: set the version in `package.json`, commit, then
 
 ---
 
+## 5b. The launcher: one app for all three
+
+**TouchWall Launcher** is one desktop app with a selection screen for the three experiences:
+**TouchWall** (the touch wall and its LiDAR), **Portal** (the LED portal) and **Hallway** (people
+walking past: the Kinect v2 on Windows, the webcam on macOS; [docs/hallway.md](docs/hallway.md)).
+Choose one (click, or **1**, **2**, **3**); it starts full screen and the launcher steps aside.
+**⌘ ⇧ L** (Mac) or **Ctrl + Shift + L** (Windows), or closing the experience, brings the launcher back.
+
+It is a layer around the separate apps of §5a, not a replacement: each experience runs exactly as
+its own app does (the same `electron/main.js`, watchdogs, `settings.json`, calibration and logs in
+the same user folders), as a separate process of the launcher. So:
+
+- **One experience at a time.** The wall and the hallway need a sensor and the screen; while one runs
+  the others cannot be started. If the separate app (or a second launcher) already runs the same
+  experience, the launcher says so instead of starting a second copy.
+- **Clean stops.** Stopping ends the experience the way closing its window does: the LiDAR's serial
+  port, the camera or the Kinect bridge are released. A frozen experience is ended by force after 6 s
+  (on Windows together with the Kinect bridge it started). Closing the launcher stops the experience
+  too, and if the launcher itself is killed, the experience quits by itself.
+- **Crashes.** An experience that stops unexpectedly is started again, up to 3 times within a minute;
+  then the launcher shows the error, the last lines of its log and a button to its settings and logs.
+  Page freezes and GPU resets are handled inside the experience by its own watchdog (§5a).
+- **Unattended start.** `settings.json` in the launcher's user folder (`TouchWall Launcher/`):
+  `{"start": "wall"}` starts that experience by itself after a reboot; `""` (default) waits for a choice.
+  The launcher's own log is `logs/launcher.log` there.
+
+Arguments for the experiences can be given to the launcher, e.g.
+`npm run app -- --lidar=fake --kinect=sim --fullscreen=false` to try all three without hardware.
+
+```bash
+npm run app             # build the pages and run the launcher (development)
+npm run dist:launcher   # its installer in release/ (TouchWall-Launcher-<version>-mac-arm64.dmg, or -Setup-…exe)
+npm run launcher-icon   # re-render the icon (electron/launcher/icon.svg) to png, icns and ico, on a Mac
+```
+
+**Windows with the Kinect:** run `kinect-bridge\build.bat` on the build PC first (Kinect for Windows
+SDK 2.0), as for the hallway app; the bridge goes into the installer. Without it the installer still
+builds, and the hallway reports that the bridge is missing. **macOS:** the first time the hallway runs,
+macOS asks whether *TouchWall Launcher* may use the camera.
+
+**Signing and notarisation are not done**, as for the other apps (§5a, first start). What a signed
+release would need, none of which is in this repository:
+
+- **macOS:** an Apple Developer ID Application certificate (paid Apple Developer Program) in the build
+  keychain or as `CSC_LINK` / `CSC_KEY_PASSWORD`; `hardenedRuntime: true` with entitlements for the
+  camera (`com.apple.security.device.camera`) and Electron's JIT (`com.apple.security.cs.allow-jit`);
+  then notarisation with an app-specific
+  password or API key (`APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`) and `mac.notarize`.
+- **Windows:** an Authenticode code signing certificate (OV, or EV to avoid SmartScreen warnings at
+  once) via `CSC_LINK` / `WIN_CSC_LINK`, or a cloud signing service; `KinectBridge.exe` should be signed
+  with it too.
+
+The release workflow (`.github/workflows/release.yml`) still builds only the wall and the portal apps:
+the hallway and the launcher need `KinectBridge.exe`, which needs the Kinect SDK on the Windows build
+machine. Build those two installers on such a PC (and on a Mac), or add the SDK to the workflow first.
+
 ## 6. Calibrating the wall
 
 1. Start the wall (`npm start`), full screen on the projector. Keep the wall clear for 2 s
@@ -621,6 +677,7 @@ back. Detection thresholds may need tuning on site (§11).
 electron/          the desktop apps (§5a): main.js (server, windows, watchdog layers 2-3),
                    preload.cjs (the page's only link to the app), builder-portal.cjs,
                    builder-hallway.cjs
+                   launcher.js + launcher/: the launcher app (§5b), builder-launcher.cjs
 bridge/            LiDAR bridge (Node, runs inside the Vite server or the desktop app)
   lidar.js           RPLIDAR C1 serial protocol (serialport)
   distance.js        the ESP32 distance sensor's lines (serialport)
@@ -654,15 +711,16 @@ src/
                      watchdog.js (watchdog layer 1, every page)
   phone/             the phone page
   portal/            the LED portal page: main.js (view, phones, loop), model.js (3D model)
-  hallway/           the hallway screen (docs/hallway.md): people, Kinect/webcam, sound, WebGL2 field
+  hallway/           the hallway screen (docs/hallway.md): people, tracking (Kinect/webcam/simulator), sound, WebGL2 field
 kinect-bridge/     the hallway's Kinect v2 bridge (C#, Windows)
 server/            Vite plugins: phone server (+ hub.js, zoneSessions.js), LiDAR bridge
 esp32/             the distance sensor's Arduino sketch (touchwall_distance/)
 scripts/qr-pdf.js  the printable phone QR codes (npm run qr-pdf, -- --portal for the portal)
+scripts/launcher-icon.js  renders the launcher's icon (npm run launcher-icon)
 worker/            Cloudflare Worker for phones online (existing deployment)
 public/photos/     213 product photos + cutout/ (cut-outs) + depth/ (depth maps) + photos.csv,
                    groups.csv, concepts.csv (short wall names), colors.csv (product colours)
-public/hallway/    the hallway's sound settings and MediaPipe (webcam test)
+public/hallway/    the hallway's sound settings and MediaPipe (its webcam input, macOS)
 test/              node:test tests
 docs/              screenshots, mounting diagram, hallway.md
 ```

@@ -11,6 +11,13 @@ words and bridges between hands) with a **Slamtec RPLIDAR C1** as its input: vis
 7 × 3 m wall. Phones can also steer zones through a QR code. It runs unattended at public
 events, so reliability beats features.
 
+**Three experiences, one launcher.** TouchWall (`index.html`) and the LED Portal (`portal.html`) are
+finished installations: **do not rewrite, redesign or refactor them** for work on the hallway or the
+launcher. TouchWall stays TouchWall, Portal stays Portal; the Hallway (`hallway.html`) and the
+launcher (`electron/launcher.js`) are additions around them. A change those two need in shared code
+(`src/wall/engine.js`, `src/shared/`) must keep the wall's and the portal's output identical, and is
+checked on all three pages.
+
 Built from two reference projects that must **not** be changed from here:
 `~/Desktop/ThreeToTouchDesigner` (particle wall, phones, Worker) and
 `~/Desktop/TouchLidarTest` (lidar driver, detection, calibration).
@@ -68,10 +75,11 @@ particle canvas). `main.js` passes it to `touch.setLidar()` while the stage is `
 | `src/wall/network.js` | Writes materials, links and words into the hand data texture, one column each (row layout in its header) |
 | `src/wall/engine.js` | The particle wall without input or page: loads the library, builds zones, network, compositor and both particle systems; `frame()` renders into the current render target. Used by `main.js`, `src/portal/main.js` and `src/hallway/main.js`: change the system here, not in a page. The hallway passes its own hand-data writer (`network:`). |
 | `src/portal/` | The LED portal page (`portal.html`): `model.js` the 3D tunnel (sizes `config.portal`, from aaw-virtual-demo), `main.js` the orbit view (mouse + touchpad wheel), the phones of its own room (`VITE_PORTAL_ROOM`) and the loop; it overrides a few config values before `createEngine()` (smaller materials, three places per LED wall, six materials at once: `config.portal`). Never touchable. |
-| `src/hallway/`, `kinect-bridge/` | The hallway screen (`hallway.html`, [docs/hallway.md](docs/hallway.md)), a separate screen: people walking past (Kinect v2, webcam, simulator) → `people.js` → `network.js` (its own hand data: a material where someone stands, a wake where someone walks) → `createEngine()`; `webgl.js` for GPUs without WebGPU; `sound.js`. `config.js` `applyHallway()` switches words and hidden names off for this page only. Only the hallway has a WebGL2 fallback (`webgl.js`); the wall and the portal stay WebGPU only. Nothing in `src/wall/` or `src/lidar/` imports it. |
+| `src/hallway/`, `kinect-bridge/` | The hallway screen (`hallway.html`, [docs/hallway.md](docs/hallway.md)), a separate screen: people walking past (`tracking.js`: the Kinect v2 on Windows, the webcam + MediaPipe on macOS, the simulator) → `people.js` → `network.js` (its own hand data: a material where someone stands, a wake where someone walks) → `createEngine()`; `webgl.js` for GPUs without WebGPU; `sound.js`. `config.js` `applyHallway()` switches words and hidden names off for this page only. Only the hallway has a WebGL2 fallback (`webgl.js`); the wall and the portal stay WebGPU only. Nothing in `src/wall/` or `src/lidar/` imports it. |
 | `src/wall/overlay.js` | HTML on top: phone zone tags and the call to touch's instruction (not in TD). The QR code is not on the wall: `scripts/qr-pdf.js` prints it. |
 | `src/wall/compositor.js` | Render targets and the output chain; mirrors the TOP chain of `/project1/particle_field` |
 | `src/shared/` | Config (also imported by Node), library CSV, phone API address, `watchdog.js` (watchdog layer 1: `frameDrawn()` every frame, `ready()` when the page shows what it should, `recover(reason)`) |
+| `electron/launcher.js`, `electron/launcher/` | The launcher app (README §5b, DESIGN.md §8a): shows the three experiences and starts each as a **child process** running the unchanged `main.js --app=…`; one at a time; stop = `quit` on the child's stdin (forced after 6 s, `taskkill /t` on Windows); restarts after a crash (3 per minute), then an error. Its page: `launcher/index.html` + `launcher.js`, link `launcher/preload.cjs` (four requests, checked in the main process). `builder-launcher.cjs` builds it (`main: electron/launcher.js`). |
 | `electron/` | Desktop apps (README §5a): `main.js` serves `dist/` + the bridge on 127.0.0.1, watchdog layers 2-3 (heartbeat, crash events, hidden replacement window swapped in on `ready`), `settings.json` + logs in the user folder; `preload.cjs` the page's only link; `builder-portal.cjs` / `builder-hallway.cjs` the other apps' build configs. One main process, three apps (`touchwallApp` in package.json, `--app=` in development); the hallway's extras (Kinect bridge, GPU fallbacks, camera, autoplay) only run with `MODE === 'hallway'`. |
 | `worker/`, `wrangler.toml` | Cloudflare Worker for phones online (existing deployment) |
 | `.github/workflows/` | `test.yml` (tests + build on every push), `pages.yml` (mouse-input demo on GitHub Pages from `main`), `release.yml` (desktop apps for macOS + Windows on a `v*` tag → GitHub Release) |
@@ -92,6 +100,7 @@ node bridge/distance.js            # ESP32 distance sensor check
 node bridge/server.js --fake       # bridge alone on 127.0.0.1:8010
 npm run app:wall -- --lidar=fake   # the desktop wall app (Electron), also app:portal, app:hallway
 npm run dist:wall                  # its installer in release/, also dist:portal, dist:hallway
+npm run app -- --lidar=fake --kinect=sim   # the launcher (all three), dev; dist:launcher its installer
 ```
 
 "Done" means `npm test` and `npm run build` pass, the page runs with 0 console errors, and
@@ -138,7 +147,13 @@ forms where a simulated person stands). If you could not do the browser or hardw
     shared with ThreeToTouchDesigner. No secrets in the repo.
 11. **Ask before adding a dependency.** The bridge uses Node's standard library plus
     `serialport`, nothing else. Import `serialport` only inside `openLidar()`, so the fake
-    wall, the tests and the Pages build never load the native add-on.
+    wall, the tests and the Pages build never load the native add-on. The hallway's MediaPipe is
+    not an npm dependency: its files are in `public/hallway/mediapipe/`, loaded only by the
+    hallway page's webcam provider.
+12. **The launcher wraps, it does not reach in.** `electron/launcher.js` starts `main.js` as
+    it is; it never imports experience code into its own process. A launcher feature that needs
+    a change in `main.js` is a change to the separate apps too: keep it behind `MODE` or the
+    launcher's environment variable (`TOUCHWALL_LAUNCHER`), and check the separate apps still run.
 
 ## 6. Changing calibration or detection logic
 
