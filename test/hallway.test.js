@@ -10,6 +10,7 @@ import { AMBIENT_SLOT, applyHallway, CFG } from '../src/hallway/config.js';
 import { createPeople } from '../src/hallway/people.js';
 import { createNetwork } from '../src/hallway/network.js';
 import { parseNotes } from '../src/hallway/sound.js';
+import { pickSource } from '../src/hallway/tracking.js';
 import { parseLibrary } from '../src/shared/library.js';
 import { connect, field, reveal } from '../src/shared/config.js';
 
@@ -95,4 +96,14 @@ test('applyHallway: no words or hidden names, material particles in step with th
 	const concepts = { on: true }, reveal = { hidden: 0.06, points: 480000 };
 	applyHallway({ concepts, reveal }, 150000);
 	assert.deepEqual([concepts.on, reveal.hidden, reveal.points], [false, 0, 180000]);
+});
+
+test('tracking: the Kinect on Windows, the webcam elsewhere, ?kinect= overrides', () => {
+	assert.deepEqual(pickSource(null, 'Windows'), { kind: 'kinect', url: 'ws://127.0.0.1:8181' });
+	assert.deepEqual(pickSource(null, 'Win32'), { kind: 'kinect', url: 'ws://127.0.0.1:8181' });
+	assert.deepEqual(pickSource(null, 'macOS'), { kind: 'camera' });
+	assert.deepEqual(pickSource(null, 'MacIntel'), { kind: 'camera' });
+	assert.deepEqual(pickSource('ws://192.168.1.20:8181', 'macOS'), { kind: 'kinect', url: 'ws://192.168.1.20:8181' });
+	for (const kind of ['sim', 'camera', 'off']) assert.deepEqual(pickSource(kind, 'Windows'), { kind });
+	assert.deepEqual(pickSource('nonsense', 'macOS'), { kind: 'camera' }, 'unknown values fall back to the platform');
 });

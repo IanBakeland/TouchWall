@@ -1,16 +1,17 @@
 // The hallway screen (hallway.html), from WindowsKinectProjects' WallDemoKinect: the touch wall's
 // particle system (src/wall/engine.js), steered by people walking past instead of hands on the wall.
-//   Kinect bodies, webcam or simulator (kinect.js) + mouse -> people.js (wind / gather)
+//   Kinect bodies, webcam or simulator (tracking.js) + mouse -> people.js (wind / gather)
 //   -> webgpu.js (engine.js + network.js), or webgl.js on GPUs without WebGPU: each loads its own
 //      three.js build, so only the chosen one is fetched
 //   -> sound.js, overlay.js (debug view), the shared watchdog
-// URL: ?kinect=sim | camera | off | ws://host:8181 (default: the Kinect on Windows, else the webcam) · ?points=N · ?gl=webgl (force the WebGL2 field) · ?debug
+// URL: ?kinect=sim | camera | off | ws://host:8181 (default: the Kinect on Windows, else the webcam) ·
+// ?camera=<part of its name> · ?points=N · ?gl=webgl (force the WebGL2 field) · ?debug
 
 import { applyHallway, AMBIENT_SLOT, CFG, MAX_PEOPLE, MOUSE_SLOT } from './config.js';
 import { concepts, field, reveal } from '../shared/config.js';
 import { frameDrawn, ready, recover, startWatchdog } from '../shared/watchdog.js';
 import { createPeople } from './people.js';
-import { createKinect } from './kinect.js';
+import { createTracking } from './tracking.js';
 import { createSound } from './sound.js';
 import { drawOverlay, resizeOverlay } from './overlay.js';
 
@@ -30,8 +31,8 @@ const STATE_KEY = 'touchwall_hallway_state';
 const saved = loadState();
 CFG.debug = saved.debug || params.has('debug');
 if (saved.panelHidden) ui.panel.classList.add('hidden');
-const kinect = createKinect(params);
-if (saved.sim && !kinect.sim && params.get('kinect') !== 'off') kinect.simulate(true);
+const tracking = createTracking(params);
+if (saved.sim && !tracking.sim && params.get('kinect') !== 'off') tracking.simulate(true);
 const people = createPeople(CFG);
 let sound = null; // null until sound.json is loaded, or if it could not be
 let frozen = false; // Shift+W: stop drawing, so the watchdog has something to catch
@@ -50,7 +51,7 @@ function loadState() {
 	}
 }
 function saveState() {
-	const state = { time, debug: CFG.debug, panelHidden: ui.panel.classList.contains('hidden'), sim: kinect.sim };
+	const state = { time, debug: CFG.debug, panelHidden: ui.panel.classList.contains('hidden'), sim: tracking.sim };
 	try {
 		localStorage.setItem(STATE_KEY, JSON.stringify(state));
 	} catch {
@@ -81,8 +82,8 @@ addEventListener('keydown', (e) => {
 		return;
 	}
 	if (e.key === 'K' && e.shiftKey) {
-		kinect.simulate(!kinect.sim);
-		setMsg(kinect.sim ? 'Kinect simulator on: people walk past and stop.' : 'Kinect simulator off.');
+		tracking.simulate(!tracking.sim);
+		setMsg(tracking.sim ? 'Kinect simulator on: people walk past and stop.' : 'Kinect simulator off.');
 		return;
 	}
 	const key = e.key.toLowerCase();
@@ -131,7 +132,7 @@ async function init() {
 	]);
 	sound = loadedSound;
 	setMsg('');
-	window.hallway = { CFG, people, kinect, system, sound }; // live tuning in the DevTools console
+	window.hallway = { CFG, people, tracking, system, sound }; // live tuning in the DevTools console
 	if (sound) {
 		sound.start();
 		addEventListener('pointerdown', () => sound.start());
@@ -157,12 +158,12 @@ async function init() {
 		time = (time + dt * field.flowSpeed) % 10000; // loops like TouchDesigner's speed_time
 
 		samples.length = 0;
-		if (kinect.fresh(now)) {
-			for (const b of kinect.bodies) {
+		if (tracking.fresh(now)) {
+			for (const b of tracking.bodies) {
 				if (b.slot >= MOUSE_SLOT) continue;
 				const s = pool[samples.length];
 				// Kinect camera space: x grows to the sensor's left = the right of someone facing the wall
-				s.slot = b.slot; s.t = kinect.t; s.x = (CFG.kinect.mirror ? -1 : 1) * b.p[0]; s.z = b.p[2];
+				s.slot = b.slot; s.t = tracking.t; s.x = (CFG.kinect.mirror ? -1 : 1) * b.p[0]; s.z = b.p[2];
 				samples.push(s);
 			}
 		}
@@ -175,7 +176,7 @@ async function init() {
 
 		system.render(dt, time, people.slots);
 		if (sound) sound.update(dt, people.slots, system.wall);
-		drawOverlay(system, people, kinect);
+		drawOverlay(system, people, tracking);
 		statFrames++;
 		// frames counted over the interval: an average of 1/dt would overstate it when frame times vary
 		if (now - lastStats > 500) {
@@ -190,13 +191,14 @@ async function init() {
 }
 
 // ─── Info panel ─────────────────────────────────────────────────────────────
-function kinectStatus() {
-	if (kinect.sim) return 'simulator';
-	if (kinect.error) return 'Kinect runtime missing';
-	if (kinect.fresh(performance.now())) return `${kinect.fps.toFixed(0)} fps`;
-	if (kinect.status === 'connected') return kinect.available ? 'connected · nobody in view' : 'bridge ok · no Kinect plugged in';
-	if (kinect.status === 'connecting') return 'connecting to the bridge…';
-	return kinect.status;
+function inputStatus() {
+	if (tracking.sim) return 'simulator';
+	if (tracking.error) return 'Kinect runtime missing';
+	const camera = tracking.status === 'camera';
+	if (tracking.fresh(performance.now())) return `${camera ? `webcam ${tracking.detail} · ` : ''}${tracking.fps.toFixed(0)} fps`;
+	if (tracking.status === 'connected') return tracking.available ? 'Kinect · nobody in view' : 'bridge ok · no Kinect plugged in';
+	if (tracking.status === 'connecting') return 'connecting to the Kinect bridge…';
+	return tracking.status;
 }
 
 function updateStats(system, fps) {
@@ -205,7 +207,7 @@ function updateStats(system, fps) {
 	ui.stats.textContent =
 		`fps        ${fps.toFixed(0)}\n` +
 		`particles  ${(system.count / 1000).toFixed(0)}k · ${system.backend}\n` +
-		`kinect     ${kinectStatus()}\n` +
+		`input      ${inputStatus()}\n` +
 		`people     ${seen.length} · ${walking} walking · ${standing} standing\n` +
 		`sound      ${!sound ? 'none (see console)' : sound.state === 'off' ? 'click or press a key' : sound.state}\n` +
 		`watchdog   ${restarts ? `active (${restarts}× recovered)` : 'active'}`;

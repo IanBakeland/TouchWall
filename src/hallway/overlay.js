@@ -11,15 +11,15 @@ const COLORS = ['#4fc3f7', '#ffb74d', '#81c784', '#f06292', '#ba68c8', '#fff176'
 let cleared = true, irImage = null;
 const irSmall = document.createElement('canvas');   // the IR image at its own size, scaled up when drawn
 
-export function drawOverlay(field, people, kinect) {
-	kinect.setPreview(CFG.debug);   // the bridge only reads and sends infrared while someone looks
+export function drawOverlay(field, people, tracking) {
+	tracking.setPreview(CFG.debug);   // the bridge only reads and sends infrared while someone looks
 	if (!CFG.debug) {
 		if (!cleared) { ctx.clearRect(0, 0, innerWidth, innerHeight); kview.style.display = 'none'; cleared = true; }
 		return;
 	}
 	cleared = false;
 	drawWall(field, people);
-	drawKinectView(people, kinect);
+	drawKinectView(people, tracking);
 }
 
 function drawWall(field, people) {
@@ -42,11 +42,11 @@ function drawWall(field, people) {
 	ctx.globalAlpha = 1;
 }
 
-function drawKinectView(people, kinect) {
+function drawKinectView(people, tracking) {
 	const W = kview.width, H = kview.height, mirror = CFG.kinect.mirror;
 	kview.style.display = 'block';
 	kctx.fillStyle = '#101014'; kctx.fillRect(0, 0, W, H);
-	const ir = kinect.ir;
+	const ir = tracking.ir;
 	if (ir) {   // brightness → grey pixels, scaled up
 		if (!irImage || irImage.width !== ir.w || irImage.height !== ir.h) {
 			irImage = new ImageData(ir.w, ir.h);
@@ -66,7 +66,7 @@ function drawKinectView(people, kinect) {
 	kctx.font = '13px ui-monospace, Menlo, monospace';
 	kctx.lineWidth = 3;
 	const pxPerMps = 70;   // arrow length per m/s of walking speed
-	for (const b of kinect.bodies) {
+	for (const b of tracking.bodies) {
 		if (!b.uv) continue;
 		const s = people.slots[b.slot], x = (mirror ? 1 - b.uv[0] : b.uv[0]) * W, y = b.uv[1] * H;
 		kctx.strokeStyle = kctx.fillStyle = COLORS[b.slot];
@@ -76,8 +76,8 @@ function drawKinectView(people, kinect) {
 		kctx.fillText(`${label(b.slot)} ${b.p[2].toFixed(1)} m  ${s ? s.speed.toFixed(2) + ' m/s ' + state(s) : ''}`, x + 12, y - 12);
 	}
 	kctx.fillStyle = '#c9c3b3';
-	const source = kinect.sim ? 'SIMULATOR · infrared' : kinect.status === 'camera' ? 'webcam' : 'Kinect infrared';
-	kctx.fillText(kinect.sim ? source : `${source} · ${kinect.fps.toFixed(0)} fps`, 10, H - 10);
+	const source = tracking.sim ? 'SIMULATOR · infrared' : tracking.status === 'camera' ? 'webcam' : 'Kinect infrared';
+	kctx.fillText(tracking.sim ? source : `${source} · ${tracking.fps.toFixed(0)} fps`, 10, H - 10);
 	if (!ir) kctx.fillText('waiting for the infrared image…', 10, 20);
 }
 
