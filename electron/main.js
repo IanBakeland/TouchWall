@@ -94,10 +94,11 @@ const TYPES = {
 };
 
 async function serveFile(req, res) {
-	const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-	// normalize() resolves ../ first, then the leading separators go: never outside dist/
-	const file = join(DIST, normalize(path === '/' ? `/${APP.page}` : path).replace(/^([/\\]|\.\.)+/, ''));
 	try {
+		// throws on a malformed %-escape: answered with 404 below, like a missing file
+		const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+		// normalize() resolves ../ first, then the leading separators go: never outside dist/
+		const file = join(DIST, normalize(path === '/' ? `/${APP.page}` : path).replace(/^([/\\]|\.\.)+/, ''));
 		const body = await readFile(file);
 		res.writeHead(200, { 'Content-Type': TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream' });
 		res.end(body);
