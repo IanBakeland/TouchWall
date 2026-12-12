@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { AMBIENT_SLOT, CFG } from '../src/hallway/config.js';
+import { AMBIENT_SLOT, applyHallway, CFG } from '../src/hallway/config.js';
 import { createPeople } from '../src/hallway/people.js';
 import { createNetwork } from '../src/hallway/network.js';
 import { parseNotes } from '../src/hallway/sound.js';
@@ -89,4 +89,10 @@ test('network: someone standing forms a material, someone walking only leaves a 
 	assert.deepEqual(formed[0].slice(0, 2), [-1, 0], 'where the standing person is');
 	assert.deepEqual(col(2, 1), [Math.fround(1.2), 0, 1, Math.fround(CFG.wakeRadius)], 'the walker: wind and its radius');
 	assert.equal(col(2, 0)[2], 0, 'no wake for someone standing still');
+});
+
+test('applyHallway: no words or hidden names, material particles in step with the web', () => {
+	const concepts = { on: true }, reveal = { hidden: 0.06, points: 480000 };
+	applyHallway({ concepts, reveal }, 150000);
+	assert.deepEqual([concepts.on, reveal.hidden, reveal.points], [false, 0, 180000]);
 });

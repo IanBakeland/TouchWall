@@ -57,10 +57,13 @@ export const MAX_PEOPLE = MAX_TOUCHES;
 export const MOUSE_SLOT = 6;
 export const AMBIENT_SLOT = 7;
 
-// The touch wall's settings as the hallway shows them: no text on the wall (DESIGN, hallway), so no
-// floating innovation words and no hidden names in the materials. Called once, before createEngine(),
-// like the portal's overrides; the hallway is a page of its own, so the touch wall never sees this.
-export function applyHallway({ concepts, reveal }) {
+// The touch wall's settings as the hallway shows them: no text on the wall (docs/hallway.md), so no
+// floating innovation words and no hidden names in the materials, and material particles in step
+// with the web (1.2 x, as WallDemoKinect: fewer on a slow GPU, ?points=). Called once, before
+// createEngine(), like the portal's overrides; the hallway is a page of its own, so the touch wall
+// never sees this. count = web particles.
+export function applyHallway({ concepts, reveal }, count) {
 	concepts.on = false;
 	reveal.hidden = 0;
+	reveal.points = Math.round(count * 1.2);
 }

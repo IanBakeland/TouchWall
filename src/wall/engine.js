@@ -73,6 +73,7 @@ export async function createEngine({ renderer, count, zoneSlots, network: makeNe
 
 	return {
 		library, zones, compositor, particles, reveal, wallCam,
+		textures: { photo: photoTexture, cut: cutTexture, depth: depthTexture },
 
 		// width, height = the image in pixels; wall = the visible wall {x, y} in metres
 		resize(width, height, wall) {

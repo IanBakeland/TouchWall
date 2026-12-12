@@ -1,14 +1,13 @@
 // The hallway screen (hallway.html), from WindowsKinectProjects' WallDemoKinect: the touch wall's
 // particle system (src/wall/engine.js), steered by people walking past instead of hands on the wall.
 //   Kinect bodies, webcam or simulator (kinect.js) + mouse -> people.js (wind / gather)
-//   -> network.js (hand data) -> engine.js (WebGPU), or webgl.js on GPUs without WebGPU
+//   -> webgpu.js (engine.js + network.js), or webgl.js on GPUs without WebGPU: each loads its own
+//      three.js build, so only the chosen one is fetched
 //   -> sound.js, overlay.js (debug view), the shared watchdog
-// URL: ?kinect=sim | camera | ws://host:8181 · ?points=N · ?gl=webgl (force the WebGL2 field) · ?debug
-
-import * as THREE from 'three/webgpu';
+// URL: ?kinect=sim | camera | off | ws://host:8181 (default: the Kinect on Windows, else the webcam) · ?points=N · ?gl=webgl (force the WebGL2 field) · ?debug
 
 import { applyHallway, AMBIENT_SLOT, CFG, MAX_PEOPLE, MOUSE_SLOT } from './config.js';
-import { concepts, field, reveal, touch as touchConfig } from '../shared/config.js';
+import { concepts, field, reveal } from '../shared/config.js';
 import { frameDrawn, ready, recover, startWatchdog } from '../shared/watchdog.js';
 import { createPeople } from './people.js';
 import { createKinect } from './kinect.js';
@@ -20,14 +19,44 @@ const canvas = document.getElementById('gl');
 const ui = { panel: document.getElementById('panel'), stats: document.getElementById('stats'), msg: document.getElementById('msg') };
 const setMsg = (s) => { ui.msg.textContent = s; };
 
-applyHallway({ concepts, reveal });
-CFG.debug = params.has('debug');
+const pointsParam = Math.floor(Number(params.get('points')));
+const count = pointsParam > 0 ? pointsParam : field.numPoints;
+applyHallway({ concepts, reveal }, count);
+const restarts = Number(params.get('restarts')) || 0;
+
+// A watchdog restart continues where the old page stopped: the same moment in the flow, debug view,
+// panel and simulator (saved every second, as WallDemoKinect did).
+const STATE_KEY = 'touchwall_hallway_state';
+const saved = loadState();
+CFG.debug = saved.debug || params.has('debug');
+if (saved.panelHidden) ui.panel.classList.add('hidden');
 const kinect = createKinect(params);
+if (saved.sim && !kinect.sim && params.get('kinect') !== 'off') kinect.simulate(true);
 const people = createPeople(CFG);
 let sound = null; // null until sound.json is loaded, or if it could not be
 let frozen = false; // Shift+W: stop drawing, so the watchdog has something to catch
-const pointsParam = Math.floor(Number(params.get('points')));
-const count = pointsParam > 0 ? pointsParam : field.numPoints;
+let time = Number(params.get('t')) || saved.time;
+
+// The stored JSON may be anything (an old version, edited by hand): every field is checked.
+function loadState() {
+	try {
+		const s = JSON.parse(localStorage.getItem(STATE_KEY) ?? '{}');
+		return {
+			time: Number.isFinite(s.time) ? s.time : 0,
+			debug: s.debug === true, panelHidden: s.panelHidden === true, sim: s.sim === true,
+		};
+	} catch {
+		return { time: 0, debug: false, panelHidden: false, sim: false };
+	}
+}
+function saveState() {
+	const state = { time, debug: CFG.debug, panelHidden: ui.panel.classList.contains('hidden'), sim: kinect.sim };
+	try {
+		localStorage.setItem(STATE_KEY, JSON.stringify(state));
+	} catch {
+		// storage full or disabled: the wall keeps running, it only forgets
+	}
+}
 
 // ─── Mouse: drag on the wall to test without a Kinect (moving = wind, holding still = gather) ─
 // Only while the button is down, so a cursor left on the wall screen never gathers material.
@@ -46,6 +75,9 @@ addEventListener('keydown', (e) => {
 	if (e.key === 'W' && e.shiftKey) {
 		setMsg('Simulating a frozen page: the watchdog will restart it…');
 		frozen = true;
+		// the desktop app's watchdog notices the stalled loop itself; in a browser it only watches the
+		// GPU (watchdog.js), so restart the way WallDemoKinect's watchdog did there after 3.5 s
+		if (!window.touchwallApp) setTimeout(() => recover('render loop frozen (Shift+W)'), 3500);
 		return;
 	}
 	if (e.key === 'K' && e.shiftKey) {
@@ -69,7 +101,8 @@ async function pickBackend() {
 	if (params.get('gl') === 'webgl' || !navigator.gpu) return 'webgl';
 	try {
 		const adapter = await navigator.gpu.requestAdapter();
-		return !adapter || adapter.info?.isFallbackAdapter ? 'webgl' : 'webgpu';
+		// isFallbackAdapter moved into adapter.info in newer Chromium: check both
+		return !adapter || adapter.isFallbackAdapter || adapter.info?.isFallbackAdapter ? 'webgl' : 'webgpu';
 	} catch {
 		return 'webgl';
 	}
@@ -84,55 +117,12 @@ init().catch((err) => {
 	setTimeout(() => recover(`${backend === 'webgpu' ? 'webgpu' : 'gpu'}-init-failed: ${err.message}`), 3000);
 });
 
-// The touch wall's field through createEngine(), with the hallway's own hand data.
-async function createWebGPUField() {
-	const [{ createEngine }, { createNetwork }] = await Promise.all([import('../wall/engine.js'), import('./network.js')]);
-	const renderer = new THREE.WebGPURenderer({ canvas, antialias: false });
-	await renderer.init();
-	if (!renderer.backend.isWebGPUBackend) throw new Error('WebGPU could not start (the field needs WGSL compute)');
-	// TouchDesigner shows the computed values as they are: no tone mapping, no sRGB encode.
-	renderer.toneMapping = THREE.NoToneMapping;
-	renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
-	renderer.setClearColor(0x000000, 1);
-	renderer.onDeviceLost = (info) => recover(`webgpu-device-lost: ${info.message}`);
-	const engine = await createEngine({ renderer, count, network: createNetwork });
-	const wall = { x: field.wallSizeX, y: field.wallSizeY };
-	// people.js slots as touch slots, written in place: no allocation in the render loop. A walker has
-	// strength 0 (no room in the web, no material), only a wake (network.js).
-	const slots = Array.from({ length: MAX_PEOPLE }, () => ({ x: 0, y: 0, s: 0, r: touchConfig.radius, vx: 0, vy: 0, wind: 0 }));
-
-	return {
-		renderer, wall, count, backend: 'WebGPU',
-		resize() {
-			wall.x = field.wallSizeX;
-			wall.y = wall.x * innerHeight / innerWidth; // the width stays, the height follows the window
-			renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-			renderer.setSize(innerWidth, innerHeight);
-			const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-			engine.resize(size.x, size.y, wall);
-		},
-		render(dt, time, persons) {
-			persons.forEach((p, k) => {
-				const s = slots[k];
-				s.x = p.x;
-				s.y = p.y;
-				s.s = p.gather;
-				s.vx = p.vx;
-				s.wind = p.wind;
-			});
-			engine.frame({ dt, now: performance.now() / 1000, time, slots, phones: [], wall });
-		},
-		// wall position (m) -> CSS pixels, for the debug overlay (the field is flat at z ≈ 0)
-		toScreen: (x, y) => [(x / wall.x + 0.5) * innerWidth, (0.5 - y / wall.y) * innerHeight],
-	};
-}
-
 async function init() {
 	setMsg('Loading photos…');
 	backend = await pickBackend();
 	const [system, loadedSound] = await Promise.all([
 		backend === 'webgpu'
-			? createWebGPUField()
+			? import('./webgpu.js').then((m) => m.createField({ canvas, count }))
 			: import('./webgl.js').then((m) => m.createParticles({
 				canvas, count, onDeviceLost: (info) => recover(`webgl-device-lost: ${info.message}`),
 			})),
@@ -154,7 +144,6 @@ async function init() {
 	// Samples handed to people.js, reused every frame: no allocation in the render loop.
 	const pool = Array.from({ length: MAX_PEOPLE }, () => ({ slot: 0, t: 0, x: 0, z: 0 }));
 	const samples = [];
-	let time = Number(params.get('t')) || 0;
 	let last = performance.now(), lastStats = 0, statFrames = 0, fps = 0, frames = 0;
 
 	system.renderer.setAnimationLoop(() => {
@@ -197,6 +186,7 @@ async function init() {
 		}
 	});
 	startWatchdog();
+	setInterval(saveState, 1000);
 }
 
 // ─── Info panel ─────────────────────────────────────────────────────────────
@@ -206,7 +196,6 @@ function kinectStatus() {
 	if (kinect.fresh(performance.now())) return `${kinect.fps.toFixed(0)} fps`;
 	if (kinect.status === 'connected') return kinect.available ? 'connected · nobody in view' : 'bridge ok · no Kinect plugged in';
 	if (kinect.status === 'connecting') return 'connecting to the bridge…';
-	if (kinect.status === 'no-bridge') return 'no bridge (?kinect=…)';
 	return kinect.status;
 }
 
@@ -218,5 +207,6 @@ function updateStats(system, fps) {
 		`particles  ${(system.count / 1000).toFixed(0)}k · ${system.backend}\n` +
 		`kinect     ${kinectStatus()}\n` +
 		`people     ${seen.length} · ${walking} walking · ${standing} standing\n` +
-		`sound      ${!sound ? 'none (see console)' : sound.state === 'off' ? 'click or press a key' : sound.state}`;
+		`sound      ${!sound ? 'none (see console)' : sound.state === 'off' ? 'click or press a key' : sound.state}\n` +
+		`watchdog   ${restarts ? `active (${restarts}× recovered)` : 'active'}`;
 }
