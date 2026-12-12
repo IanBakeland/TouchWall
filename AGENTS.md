@@ -22,7 +22,7 @@ RPLIDAR C1 ─USB─► bridge/lidar.js ─► bridge/server.js (inside the Vite
   src/lidar/lidar.js      connection, reconnect, stall watchdog, saved calibration
     src/lidar/pipeline.js   detect.js → tracker.js → calibrator → [{ id, x, y }] in 0..1
   src/wall/main.js        flow: setup → calibrate → verify → live; passes touches on
-    src/wall/engine.js      builds the particle wall and runs one frame (shared with portal.html)
+    src/wall/engine.js      builds the particle wall and runs one frame (shared with portal.html, hallway.html)
     src/wall/touch.js       setLidar(): 0..1 → wall metres → slots {x, y, s, r, vx, vy} (TD logic)
       src/wall/network.js     taps + phone products → materials.js (4 anchored slots) +
                               links.js + words.js → hand data texture (8 × 7)
@@ -35,6 +35,7 @@ ESP32 distance sensor ─USB─► bridge/distance.js ─► bridge/server.js �
   src/lidar/presence.js   near: true / false → src/wall/invite.js → engine.js: the web opens
                           (`open` uniform, particles.wgsl) with the instruction as a word
 Phones → AAW_QR_Site (online) or phone.html (local) → server/hub.js (local Vite plugin, or worker/index.js online) → zones.js
+Kinect v2 ─► kinect-bridge/ (C#, Windows) ─WebSocket :8181─► src/hallway/ → engine.js (hallway.html only)
 ```
 
 **The interface between the two systems is one list**: `lidar.touches`, confirmed touches on
@@ -65,12 +66,13 @@ particle canvas). `main.js` passes it to `touch.setLidar()` while the stage is `
 | `src/wall/` | Particle wall. `main.js` holds the application flow, keys and the frame order. |
 | `src/wall/materials.js`, `links.js`, `words.js` | Pure (no Three.js): which material each hand shows, bridges, innovation words. Tested in `network.test.js`. |
 | `src/wall/network.js` | Writes materials, links and words into the hand data texture, one column each (row layout in its header) |
-| `src/wall/engine.js` | The particle wall without input or page: loads the library, builds zones, network, compositor and both particle systems; `frame()` renders into the current render target. Used by `main.js` and `src/portal/main.js`: change the system here, not in either page. |
+| `src/wall/engine.js` | The particle wall without input or page: loads the library, builds zones, network, compositor and both particle systems; `frame()` renders into the current render target. Used by `main.js`, `src/portal/main.js` and `src/hallway/main.js`: change the system here, not in a page. The hallway passes its own hand-data writer (`network:`). |
 | `src/portal/` | The LED portal page (`portal.html`): `model.js` the 3D tunnel (sizes `config.portal`, from aaw-virtual-demo), `main.js` the orbit view (mouse + touchpad wheel), the phones of its own room (`VITE_PORTAL_ROOM`) and the loop; it overrides a few config values before `createEngine()` (smaller materials, three places per LED wall, six materials at once: `config.portal`). Never touchable. |
+| `src/hallway/`, `kinect-bridge/` | The hallway screen (`hallway.html`, [docs/hallway.md](docs/hallway.md)), a separate screen: people walking past (Kinect v2, webcam, simulator) → `people.js` → `network.js` (its own hand data: a material where someone stands, a wake where someone walks) → `createEngine()`; `webgl.js` for GPUs without WebGPU; `sound.js`. `config.js` `applyHallway()` switches words and hidden names off for this page only. Nothing in `src/wall/` or `src/lidar/` imports it. |
 | `src/wall/overlay.js` | HTML on top: phone zone tags and the call to touch's instruction (not in TD). The QR code is not on the wall: `scripts/qr-pdf.js` prints it. |
 | `src/wall/compositor.js` | Render targets and the output chain; mirrors the TOP chain of `/project1/particle_field` |
 | `src/shared/` | Config (also imported by Node), library CSV, phone API address, `watchdog.js` (watchdog layer 1: `frameDrawn()` every frame, `ready()` when the page shows what it should, `recover(reason)`) |
-| `electron/` | Desktop apps (README §5a): `main.js` serves `dist/` + the bridge on 127.0.0.1, watchdog layers 2-3 (heartbeat, crash events, hidden replacement window swapped in on `ready`), `settings.json` + logs in the user folder; `preload.cjs` the page's only link; `builder-portal.cjs` the portal app's build config. One main process, two apps (`touchwallApp` in package.json, `--app=` in development). |
+| `electron/` | Desktop apps (README §5a): `main.js` serves `dist/` + the bridge on 127.0.0.1, watchdog layers 2-3 (heartbeat, crash events, hidden replacement window swapped in on `ready`), `settings.json` + logs in the user folder; `preload.cjs` the page's only link; `builder-portal.cjs` / `builder-hallway.cjs` the other apps' build configs. One main process, three apps (`touchwallApp` in package.json, `--app=` in development); the hallway's extras (Kinect bridge, GPU fallbacks, camera, autoplay) only run with `MODE === 'hallway'`. |
 | `worker/`, `wrangler.toml` | Cloudflare Worker for phones online (existing deployment) |
 | `.github/workflows/` | `test.yml` (tests + build on every push), `pages.yml` (mouse-input demo on GitHub Pages from `main`), `release.yml` (desktop apps for macOS + Windows on a `v*` tag → GitHub Release) |
 | `test/` | `node:test` tests |
@@ -88,14 +90,15 @@ npm run build
 node bridge/lidar.js               # hardware check
 node bridge/distance.js            # ESP32 distance sensor check
 node bridge/server.js --fake       # bridge alone on 127.0.0.1:8010
-npm run app:wall -- --lidar=fake   # the desktop wall app (Electron), also app:portal
-npm run dist:wall                  # its installer in release/, also dist:portal
+npm run app:wall -- --lidar=fake   # the desktop wall app (Electron), also app:portal, app:hallway
+npm run dist:wall                  # its installer in release/, also dist:portal, dist:hallway
 ```
 
 "Done" means `npm test` and `npm run build` pass, the page runs with 0 console errors, and
 with `npm run dev:fake` the flow reaches live (the fake hand calibrates itself on its corner
 holds at 16–24 s of its loop) and the debug view (**D**) shows rings under the fake hands.
-If you could not do the browser or hardware check, say so.
+A change to `src/wall/` or `src/shared/` is also checked on `/hallway.html?kinect=sim` (a material
+forms where a simulated person stands). If you could not do the browser or hardware check, say so.
 
 ## 5. Hard rules
 

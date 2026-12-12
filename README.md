@@ -13,6 +13,10 @@ walk-through portal, as a 3D model you can explore with the mouse or a touchpad.
 shown virtually, because we do not have the means to build the real one. It is not
 touchable; its own printed QR code lets phones choose its materials.
 
+**The hallway screen** (`hallway.html`, [docs/hallway.md](docs/hallway.md)): the same particle
+wall for a hallway, steered by people walking past (a Kinect v2, or a webcam to test): walking
+leaves a wake, standing still forms a material. From WindowsKinectProjects' WallDemoKinect.
+
 **Online demo:** https://ianbakeland.com/TouchWall/ (WebGPU browser needed). A web page cannot
 reach a LiDAR, so the demo uses the mouse or a finger on the screen instead; the real
 installation runs locally (§5), or as a **desktop app for macOS and Windows** (§5a).
@@ -268,7 +272,8 @@ The `LIDAR` environment variable picks the source:
 `SENSOR=` does the same for the ESP32 distance sensor (§1): unset = found automatically, a port
 (`/dev/cu.usbmodem101`), or `off`. With `LIDAR=fake` a fake visitor walks up to it.
 
-The LED portal page is at `/portal.html` on the same server (§8a).
+The LED portal page is at `/portal.html` on the same server (§8a), the hallway screen at
+`/hallway.html?kinect=camera` ([docs/hallway.md](docs/hallway.md)). `npm start` prints all three links.
 
 URL options: `?input=mouse` (no LiDAR, mouse is the input, for development; the default in a
 build with `VITE_INPUT=mouse`, like the online demo), `?input=lidar` (force LiDAR mode), `?debug`
@@ -352,8 +357,10 @@ Both only ask once.
 ```bash
 npm run app:wall       # build the pages and run the wall app (development; add -- --lidar=fake)
 npm run app:portal     # the same for the portal app
+npm run app:hallway    # and for the hallway app (docs/hallway.md; add -- --kinect=sim)
 npm run dist:wall      # installer for this computer in release/ (dmg on a Mac, exe on Windows)
 npm run dist:portal
+npm run dist:hallway   # Windows with the Kinect: kinect-bridge\build.bat first (docs/hallway.md)
 ```
 
 A build on your own computer takes the room codes from `.env.local` (§8); keep such a build to
@@ -611,7 +618,8 @@ back. Detection thresholds may need tuning on site (§11).
 
 ```
 electron/          the desktop apps (§5a): main.js (server, windows, watchdog layers 2-3),
-                   preload.cjs (the page's only link to the app), builder-portal.cjs
+                   preload.cjs (the page's only link to the app), builder-portal.cjs,
+                   builder-hallway.cjs
 bridge/            LiDAR bridge (Node, runs inside the Vite server or the desktop app)
   lidar.js           RPLIDAR C1 serial protocol (serialport)
   distance.js        the ESP32 distance sensor's lines (serialport)
@@ -626,7 +634,7 @@ src/
     presence.js        the distance sensor: is someone near the wall?
   ops/               operator screens (setup, calibrate, verify, debug)
   wall/              the particle wall (Particle_Web_Final) + LiDAR flow in main.js
-    engine.js          builds and runs the particle wall each frame (wall and portal)
+    engine.js          builds and runs the particle wall each frame (wall, portal, hallway)
     touch.js           touch slots: fades, follow delay, hand velocity
     invite.js          the call to touch: the web opens for someone who arrives (presence.js)
     particles.js       the web (400 000 particles)
@@ -642,17 +650,20 @@ src/
     shaders/           WGSL: sim (shared physics), particles, reveal, words, composite,
                        density, folds, grade, glow, sprite, noise
   shared/            config, photo library, phone API address (wall, phone page, servers),
-                     watchdog.js (watchdog layer 1, wall and portal)
+                     watchdog.js (watchdog layer 1, every page)
   phone/             the phone page
   portal/            the LED portal page: main.js (view, phones, loop), model.js (3D model)
+  hallway/           the hallway screen (docs/hallway.md): people, Kinect/webcam, sound, WebGL2 field
+kinect-bridge/     the hallway's Kinect v2 bridge (C#, Windows)
 server/            Vite plugins: phone server (+ hub.js, zoneSessions.js), LiDAR bridge
 esp32/             the distance sensor's Arduino sketch (touchwall_distance/)
 scripts/qr-pdf.js  the printable phone QR codes (npm run qr-pdf, -- --portal for the portal)
 worker/            Cloudflare Worker for phones online (existing deployment)
 public/photos/     213 product photos + cutout/ (cut-outs) + depth/ (depth maps) + photos.csv,
                    groups.csv, concepts.csv (short wall names), colors.csv (product colours)
+public/hallway/    the hallway's sound settings and MediaPipe (webcam test)
 test/              node:test tests
-docs/              screenshots, mounting diagram
+docs/              screenshots, mounting diagram, hallway.md
 ```
 
 ---
@@ -733,6 +744,7 @@ locked or closed on a product page stops pinging and loses its zone after 90 s (
 
 - [AGENTS.md](AGENTS.md): architecture rules and constraints for AI coding agents and developers.
 - [DESIGN.md](DESIGN.md): visual identity, colours, operator and public interface, interaction design.
+- [docs/hallway.md](docs/hallway.md): the hallway screen (Kinect v2), its bridge and desktop app.
 
 ## Credits
 
