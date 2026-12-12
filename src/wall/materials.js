@@ -43,6 +43,10 @@ const TAU = 6.28318530718;
 const MOVE_ON = 0.5;        // hand further than this x material size from it = another spot
 const LEAVE_FADE = 0.6;     // seconds a left-behind material takes to let go (like lifting the hand)
 
+// The size of a material on the wall (m): Shape Size, but never taller or wider than the wall.
+// Must match S in reveal.wgsl and composite.wgsl. size = config.reveal.size, wall = {x, y} (m).
+export const shapeSize = (size, wall) => Math.min(size, Math.min(wall.x, wall.y) * 0.95);
+
 // The web's form k at flow time t: centre (m), shape, the photo it shows (pid), the next
 // one (pidB), the crossfade phase (ph) and its photo sequence (seq, step). Must match
 // makeForm() in particles.wgsl (also mirrored in words.js through this function).

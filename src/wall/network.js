@@ -21,7 +21,7 @@
 
 import * as THREE from 'three/webgpu';
 import { MAX_TOUCHES, reveal as revealConfig } from '../shared/config.js';
-import { createMaterials, matchPid } from './materials.js';
+import { createMaterials, matchPid, shapeSize } from './materials.js';
 import { createLinks } from './links.js';
 import { createWords } from './words.js';
 
@@ -72,7 +72,7 @@ export function createNetwork({ library, colours, look }) {
 				if (cid >= 0) return words.bestMaterial(cid, inUse);
 				return matchPid(x, y, inUse, { field: cfg.field, wall, time, library, look, colours });
 			};
-			const S = Math.min(cfg.reveal.size, Math.min(wall.x, wall.y) * 0.95);
+			const S = shapeSize(cfg.reveal.size, wall);
 			const crowded = (sl) => [...taps.values()].some((t) => t.until - now > cfg.reveal.takeOver
 				&& Math.hypot(t.x - sl.x, t.y - sl.y) < S * cfg.reveal.gap);
 			// every tap and every phone product is a hand

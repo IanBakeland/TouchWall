@@ -20,7 +20,8 @@
 // Concepts (concepts.csv): one row per innovation; concept id == the innovation's photo id.
 // Plain logic without three.js, so it runs (and is tested) in Node too.
 
-import { webForm } from './materials.js';
+import { isHeld } from './links.js';
+import { shapeSize, webForm } from './materials.js';
 
 export const MAX_WORDS = 6;  // must match MAX_WORDS in shaders/words.wgsl
 const PER_MATERIAL = 2;      // related innovations per held material
@@ -314,7 +315,7 @@ export function createWords({ concepts, photos, groups, random = Math.random }) 
 			h = cc.textHeight;
 			view = { W: wall.x, H: wall.y, wall };
 			const { W, H } = view;
-			const S = Math.min(cfg.reveal.size, Math.min(W, H) * 0.95);
+			const S = shapeSize(cfg.reveal.size, wall);
 			const shapeCentre = (x, y) => [
 				clamp(x, -W / 2 + S / 2, W / 2 - S / 2),
 				clamp(y + cfg.reveal.lift * S, -H / 2 + S / 2, H / 2 - S / 2),
@@ -328,7 +329,7 @@ export function createWords({ concepts, photos, groups, random = Math.random }) 
 
 			const held = [];
 			hands.forEach((r, i) => {
-				if (r.pid >= 0 && r.s > 0.3 && r.rel <= 0) held.push(i);
+				if (isHeld(r)) held.push(i);
 			});
 			const mats = new Map(held.map((i) => [i, shapeCentre(hands[i].x, hands[i].y)]));
 			const ownWanted = new Map(held.map((i) => [i, hands[i].pid]));
