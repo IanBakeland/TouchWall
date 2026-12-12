@@ -1,6 +1,7 @@
 // The particle wall itself, without input or page: the photos, the phone zones, the web, the
-// materials, the words and the image chain. Used by the touch wall (main.js) and by the LED
-// portal (src/portal/main.js), so both show exactly the same system.
+// materials, the words and the image chain. Used by the touch wall (main.js), the LED portal
+// (src/portal/main.js) and the hallway screen (src/hallway/main.js), so all show exactly the same
+// system.
 //
 // The caller owns the renderer, the input and the loop. Each frame it passes the touch slots
 // (touch.js) and the phone zones (zones.update()); frame() simulates and renders the finished
@@ -22,8 +23,10 @@ import { createParticles } from './particles.js';
 import { createReveal } from './reveal.js';
 import { createWallCamera } from './camera.js';
 
-// count = number of web particles, zoneSlots = where the phone zones sit (default ZONE_SLOTS)
-export async function createEngine({ renderer, count, zoneSlots }) {
+// count = number of web particles, zoneSlots = where the phone zones sit (default ZONE_SLOTS),
+// network = what writes the hand data (default network.js: touches, phones and words; the
+// hallway's people instead: src/hallway/network.js)
+export async function createEngine({ renderer, count, zoneSlots, network: makeNetwork = createNetwork }) {
 	const library = await fetchLibrary();
 	const [
 		{ texture: photoTexture, thumbs: photoThumbs }, { texture: cutTexture, thumbs: cutThumbs }, depthTexture,
@@ -44,7 +47,7 @@ export async function createEngine({ renderer, count, zoneSlots }) {
 	const wallCam = createWallCamera();
 	const zones = createZones(library.groups, zoneConfig, zoneSlots);
 	const look = { photos: photoThumbs, cuts: cutThumbs, size: THUMB };
-	const network = createNetwork({ library: { ...library, concepts }, colours, look });
+	const network = makeNetwork({ library: { ...library, concepts }, colours, look });
 	const hands = texture(network.texture);
 	const compositor = createCompositor({ renderer, cutTexture, conceptTexture, hands });
 
