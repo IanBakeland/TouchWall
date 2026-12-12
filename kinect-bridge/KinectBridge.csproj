@@ -1,0 +1,19 @@
+<!-- Optional: Visual Studio 2022 or "dotnet build". build.bat does the same with the compiler built into Windows. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>5</LangVersion>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>KinectBridge</AssemblyName>
+    <RootNamespace>KinectBridge</RootNamespace>
+    <OutputPath>bin\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <KinectDir Condition="'$(KinectDir)' == ''">$(KINECTSDK20_DIR)</KinectDir>
+    <KinectAssembly Condition="'$(KinectAssembly)' == ''">$(KinectDir)Assemblies\Microsoft.Kinect.dll</KinectAssembly>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.Kinect"><HintPath>$(KinectAssembly)</HintPath></Reference>
+  </ItemGroup>
+</Project>

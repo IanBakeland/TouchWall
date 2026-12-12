@@ -13,5 +13,9 @@ bridge/calibration.json
 # local overrides of .env (e.g. local-only phones)
 .env.local
 
-# Electron app builds (npm run dist:wall / dist:portal)
+# Electron app builds (npm run dist:wall / dist:portal / dist:hallway)
 release/
+
+# the Kinect bridge, built on Windows (kinect-bridge\build.bat)
+kinect-bridge/bin/
+kinect-bridge/obj/
